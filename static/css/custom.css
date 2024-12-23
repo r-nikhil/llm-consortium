@@ -1,0 +1,64 @@
+/* Custom styles to complement Bootstrap dark theme */
+
+/* Add some padding to the body */
+body {
+    padding-bottom: 2rem;
+}
+
+/* Card hover effect */
+.card {
+    transition: transform 0.2s ease-in-out;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
+
+/* Progress bar customization */
+.progress {
+    height: 0.5rem;
+    background-color: var(--bs-dark);
+}
+
+.progress-bar {
+    background-color: var(--bs-primary);
+}
+
+/* Response text formatting */
+#synthesisText, #analysisText, #dissentText {
+    white-space: pre-wrap;
+    line-height: 1.6;
+}
+
+/* Ensure consistent card heights in grid */
+.card-body {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Style for text areas */
+textarea.form-control {
+    min-height: 120px;
+    resize: vertical;
+}
+
+/* Loading spinner customization */
+.spinner-border {
+    margin-right: 0.5rem;
+    vertical-align: middle;
+}
+
+/* Navbar customization */
+.navbar {
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+/* Alert styling */
+.alert {
+    border-radius: 0.5rem;
+}
+
+/* Border customization */
+.border-start.border-4 {
+    border-left-color: var(--bs-primary) !important;
+}
