@@ -128,22 +128,44 @@ class ConsortiumOrchestrator:
         """Get responses from all models in parallel."""
         try:
             from anthropic import AsyncAnthropic
-            client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+            from openai import AsyncOpenAI
+
+            anthropic_client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+            openai_client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
             
-            async def get_model_response(model: str) -> Dict[str, Any]:
+            async def get_openai_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
-                    # Remove anthropic/ prefix if present
-                    model_name = model.replace("anthropic/", "")
+                    response = await openai_client.chat.completions.create(
+                        model=model,
+                        messages=[
+                            {"role": "system", "content": self.system_prompt},
+                            {"role": "user", "content": prompt}
+                        ],
+                        temperature=0.7
+                    )
+                    text = response.choices[0].message.content
+                    confidence = self._extract_confidence(text)
                     
-                    response = await client.messages.create(
-                        model=model_name,
+                    result = {
+                        "model": model,
+                        "response": text,
+                        "confidence": confidence
+                    }
+                    log_response(result, model)
+                    return result
+                except Exception as e:
+                    logger.error(f"Error getting OpenAI response: {e}")
+                    return {"model": model, "error": str(e)}
+
+            async def get_anthropic_response(model: str, prompt: str) -> Dict[str, Any]:
+                try:
+                    response = await anthropic_client.messages.create(
+                        model=model,
                         max_tokens=1024,
                         temperature=0.7,
                         system=self.system_prompt,
                         messages=[{"role": "user", "content": prompt}]
                     )
-                    
-                    # Extract confidence and response from Claude's output
                     text = response.content[0].text
                     confidence = self._extract_confidence(text)
                     
@@ -152,13 +174,17 @@ class ConsortiumOrchestrator:
                         "response": text,
                         "confidence": confidence
                     }
-                    
                     log_response(result, model)
                     return result
-                    
                 except Exception as e:
-                    logger.error(f"Error getting response from {model}: {e}")
+                    logger.error(f"Error getting Anthropic response: {e}")
                     return {"model": model, "error": str(e)}
+
+            async def get_model_response(model: str) -> Dict[str, Any]:
+                if model == "gpt-4o":
+                    return await get_openai_response(model, prompt)
+                else:
+                    return await get_anthropic_response(model, prompt)
 
             tasks = [get_model_response(model) for model in self.models]
             return await asyncio.gather(*tasks)
@@ -201,8 +227,8 @@ Format your response using these XML tags:
 <needs_iteration>true/false</needs_iteration>
 <refinement_areas>[Areas needing more exploration]</refinement_areas>"""
 
-            # Remove arbiter/ prefix if present
-            arbiter_model = self.arbiter.replace("anthropic/", "") if self.arbiter else "claude-3-sonnet-20241022"
+            # Use the specified arbiter model (Claude-3-5-haiku-latest by default)
+            arbiter_model = self.arbiter if self.arbiter else "claude-3-5-haiku-latest"
             
             response = await client.messages.create(
                 model=arbiter_model,
