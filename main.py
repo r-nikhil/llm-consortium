@@ -72,7 +72,11 @@ async def process_prompt():
 
         # Run the orchestration
         try:
+            # Create a new event loop for async operations
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
             result = await orchestrator.orchestrate(prompt)
+            
             logger.info("Successfully processed prompt")
             logger.debug(f"Result synthesis confidence: {result['synthesis']['confidence']}")
             
@@ -86,6 +90,8 @@ async def process_prompt():
                 'success': False,
                 'error': f"Orchestration error: {str(e)}"
             }), 500
+        finally:
+            loop.close()
 
     except Exception as e:
         logger.exception("Error processing request")
