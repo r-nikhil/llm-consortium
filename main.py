@@ -18,33 +18,43 @@ if not os.environ.get("ANTHROPIC_API_KEY"):
 
 # Configure models
 DEFAULT_MODELS = [
-    "anthropic/claude-3-haiku",  # Using Claude Haiku for both generation and judging
+    "anthropic/claude-3-haiku",
+    "anthropic/claude-3-opus",
+    "anthropic/claude-3-sonnet"
 ]
 
-JUDGE_MODEL = "anthropic/claude-3-haiku"
+JUDGE_MODEL = "anthropic/claude-3-sonnet-20241022"  # Using Sonnet as judge
 
 # Custom system prompt for our use case
-SYSTEM_PROMPT = """You are part of a model consortium tasked with analyzing and providing insights on various topics. 
-Your responses should be well-reasoned and include:
+SYSTEM_PROMPT = """Please follow these steps when formulating your response:
 
-1. A thought process explaining your reasoning
-2. A clear final answer
-3. A confidence level (0-1) indicating how certain you are of your response
+1. Begin by carefully considering the specific instructions provided.
 
-Please structure your response using XML tags as follows:
+2. Write your thought process inside <thought_process> tags. In this section:
+   - List key aspects that are relevant to the query
+   - Identify potential challenges or limitations
+   - Consider how the response instructions affect your approach
+   - Explore different angles, consider potential challenges, and explain your logic step-by-step
+
+3. After your thought process, provide your confidence level on a scale from 0 to 1, where 0 represents no confidence and 1 represents absolute certainty. Use <confidence> tags for this.
+
+4. Finally, present your answer within <answer> tags.
+
+Your response should follow this structure:
 
 <thought_process>
-[Your detailed reasoning]
+[Your detailed thought process, exploring various aspects of the problem]
 </thought_process>
 
 <answer>
-[Your final response]
+[Your final, well-considered answer to the query]
 </answer>
 
 <confidence>
 [Your confidence level from 0 to 1]
 </confidence>
-"""
+
+Remember to be thorough in your reasoning, clear in your explanations, and precise in your confidence assessment. Your contribution is valuable to the consortium's collaborative problem-solving efforts."""
 
 @app.route('/')
 def index():
@@ -61,12 +71,12 @@ async def process_prompt():
 
         logger.info(f"Processing prompt: {prompt[:100]}...")  # Log first 100 chars of prompt
 
-        # Create orchestrator with custom settings
+        # Create orchestrator with custom settings for multi-model synthesis
         orchestrator = ConsortiumOrchestrator(
             models=DEFAULT_MODELS,
             system_prompt=SYSTEM_PROMPT,
             confidence_threshold=0.8,
-            max_iterations=2,  # Reduced iterations since we're using one model
+            max_iterations=3,  # Allow more iterations for better consensus
             arbiter=JUDGE_MODEL
         )
 
