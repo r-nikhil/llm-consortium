@@ -50,7 +50,42 @@ body {
 }
 
 /* Text formatting */
-#synthesisText, #analysisText, #dissentText {
+.synthesis-container {
+    position: relative;
+    margin-top: 1rem;
+}
+
+.synthesis-box {
+    background-color: #1E1F1C;
+    border: 1px solid var(--monokai-purple);
+    border-radius: 0.75rem;
+    padding: 1rem;
+    white-space: pre-wrap;
+    line-height: 1.6;
+    color: var(--monokai-fg);
+    margin-right: 40px;
+}
+
+.copy-btn {
+    position: absolute;
+    right: 0;
+    top: 0;
+    background-color: var(--monokai-pink);
+    border: none;
+    border-radius: 0.5rem;
+    width: 35px;
+    height: 35px;
+    cursor: pointer;
+    color: var(--monokai-fg);
+    transition: all 0.2s ease;
+}
+
+.copy-btn:hover {
+    background-color: #D81B60;
+    transform: scale(1.05);
+}
+
+#analysisText, #dissentText {
     white-space: pre-wrap;
     line-height: 1.6;
     color: var(--monokai-fg);
