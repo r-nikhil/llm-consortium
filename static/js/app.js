@@ -55,28 +55,45 @@ document.addEventListener('DOMContentLoaded', function() {
         // Clear previous responses
         modelResponsesDiv.innerHTML = '';
         
-        // Display individual model responses
-        result.model_responses.forEach(response => {
+        // Display individual model responses as accordion items
+        result.model_responses.forEach((response, index) => {
             const confidence = response.confidence || 0;
+            const responseText = response.response || response.error || 'No response';
+            
+            // Extract thought process and answer using regex
+            const thoughtProcessMatch = /<thought_process>([\s\S]*?)<\/thought_process>/i.exec(responseText);
+            const answerMatch = /<answer>([\s\S]*?)<\/answer>/i.exec(responseText);
+            
+            const thoughtProcess = thoughtProcessMatch ? thoughtProcessMatch[1].trim() : 'No thought process provided';
+            const answer = answerMatch ? answerMatch[1].trim() : responseText;
+            
             const responseHtml = `
-                <div class="col-md-6 mb-4">
-                    <div class="card h-100">
-                        <div class="card-header">
-                            <h5 class="card-title mb-0">${response.model}</h5>
-                        </div>
-                        <div class="card-body">
-                            <div class="mb-3">
-                                <div class="progress">
-                                    <div class="progress-bar" role="progressbar" 
-                                         style="width: ${confidence * 100}%" 
-                                         aria-valuenow="${confidence * 100}" 
-                                         aria-valuemin="0" 
-                                         aria-valuemax="100">
-                                    </div>
-                                </div>
-                                <small class="text-muted">Confidence: ${(confidence * 100).toFixed(1)}%</small>
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button ${index === 0 ? '' : 'collapsed'}" type="button" 
+                                data-bs-toggle="collapse" data-bs-target="#model-${index}"
+                                aria-expanded="${index === 0 ? 'true' : 'false'}" aria-controls="model-${index}">
+                            <div class="d-flex align-items-center w-100">
+                                <strong class="me-auto">${response.model}</strong>
+                                <span class="badge bg-primary ms-2">Confidence: ${(confidence * 100).toFixed(1)}%</span>
                             </div>
-                            <p class="card-text">${response.response || response.error || 'No response'}</p>
+                        </button>
+                    </h2>
+                    <div id="model-${index}" class="accordion-collapse collapse ${index === 0 ? 'show' : ''}"
+                         data-bs-parent="#modelResponses">
+                        <div class="accordion-body">
+                            <div class="mb-4">
+                                <h5 class="text-primary">Thought Process</h5>
+                                <div class="border-start border-primary ps-3">
+                                    <p class="mb-0">${thoughtProcess}</p>
+                                </div>
+                            </div>
+                            <div>
+                                <h5 class="text-success">Final Response</h5>
+                                <div class="border-start border-success ps-3">
+                                    <p class="mb-0">${answer}</p>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
