@@ -1,64 +1,143 @@
-/* Custom styles to complement Bootstrap dark theme */
+/* Custom styles with Monokai theme */
 
-/* Add some padding to the body */
-body {
-    padding-bottom: 2rem;
+/* Global styles and Monokai theme variables */
+:root {
+    --monokai-bg: #272822;
+    --monokai-fg: #F8F8F2;
+    --monokai-yellow: #E6DB74;
+    --monokai-orange: #FD971F;
+    --monokai-purple: #AE81FF;
+    --monokai-green: #A6E22E;
+    --monokai-pink: #F92672;
 }
 
-/* Card hover effect */
+/* Body styles */
+body {
+    padding-bottom: 2rem;
+    background-color: var(--monokai-bg);
+    color: var(--monokai-fg);
+}
+
+/* Card styling */
 .card {
     transition: transform 0.2s ease-in-out;
+    border-radius: 1rem;
+    background-color: #2D2E2E;
+    border: 1px solid var(--monokai-purple);
 }
 
 .card:hover {
     transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(174, 129, 255, 0.2);
 }
 
-/* Progress bar customization */
-.progress {
-    height: 0.5rem;
-    background-color: var(--bs-dark);
-}
-
-.progress-bar {
-    background-color: var(--bs-primary);
-}
-
-/* Response text formatting */
-#synthesisText, #analysisText, #dissentText {
-    white-space: pre-wrap;
-    line-height: 1.6;
-}
-
-/* Ensure consistent card heights in grid */
 .card-body {
     display: flex;
     flex-direction: column;
+    padding: 1.5rem;
 }
 
-/* Style for text areas */
+/* Progress bar */
+.progress {
+    height: 0.5rem;
+    background-color: #1E1F1C;
+    border-radius: 1rem;
+}
+
+.progress-bar {
+    background-color: var(--monokai-pink);
+    border-radius: 1rem;
+}
+
+/* Text formatting */
+#synthesisText, #analysisText, #dissentText {
+    white-space: pre-wrap;
+    line-height: 1.6;
+    color: var(--monokai-fg);
+}
+
+/* Form controls */
 textarea.form-control {
     min-height: 120px;
     resize: vertical;
+    background-color: #1E1F1C;
+    border: 1px solid var(--monokai-purple);
+    border-radius: 0.75rem;
+    color: var(--monokai-fg);
 }
 
-/* Loading spinner customization */
+textarea.form-control:focus {
+    background-color: #1E1F1C;
+    border-color: var(--monokai-orange);
+    box-shadow: 0 0 0 0.25rem rgba(253, 151, 31, 0.2);
+    color: var(--monokai-fg);
+}
+
+/* Button styling */
+.btn-primary {
+    background-color: var(--monokai-pink);
+    border-color: var(--monokai-pink);
+    border-radius: 0.75rem;
+}
+
+.btn-primary:hover {
+    background-color: #D81B60;
+    border-color: #D81B60;
+}
+
+/* Spinner */
 .spinner-border {
     margin-right: 0.5rem;
     vertical-align: middle;
+    color: var(--monokai-fg);
 }
 
-/* Navbar customization */
+/* Navbar */
 .navbar {
-    border-bottom: 1px solid var(--bs-border-color);
+    background-color: #1E1F1C !important;
+    border-bottom: 1px solid var(--monokai-purple);
+    padding: 1rem 0;
 }
 
-/* Alert styling */
+.navbar-brand {
+    color: var(--monokai-orange) !important;
+    font-size: 1.5rem;
+    font-weight: bold;
+    text-shadow: 0 0 10px rgba(253, 151, 31, 0.3);
+}
+
+/* Alerts */
 .alert {
-    border-radius: 0.5rem;
+    border-radius: 0.75rem;
 }
 
-/* Border customization */
+/* Borders */
 .border-start.border-4 {
-    border-left-color: var(--bs-primary) !important;
+    border-left-color: var(--monokai-green) !important;
+}
+
+/* Accordion customization */
+.accordion-item {
+    background-color: #2D2E2E;
+    border: 1px solid var(--monokai-purple);
+    border-radius: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.accordion-button {
+    background-color: #1E1F1C;
+    color: var(--monokai-fg);
+    border-radius: 0.75rem;
+}
+
+.accordion-button:not(.collapsed) {
+    background-color: var(--monokai-bg);
+    color: var(--monokai-orange);
+}
+
+/* Badge customization */
+.badge.bg-primary {
+    background-color: var(--monokai-purple) !important;
+    border-radius: 0.5rem;
+    padding: 0.5em 0.75em;
 }
