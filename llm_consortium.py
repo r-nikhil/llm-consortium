@@ -126,15 +126,25 @@ class ConsortiumOrchestrator:
 
     async def _get_model_responses(self, prompt: str) -> List[Dict[str, Any]]:
         """Get responses from all models in parallel."""
+        logger.debug("Starting to get model responses")
         try:
+            # Import and initialize clients
             from anthropic import AsyncAnthropic
             from openai import AsyncOpenAI
-
+            
+            logger.debug("Checking API keys...")
+            if "ANTHROPIC_API_KEY" not in os.environ:
+                raise ValueError("ANTHROPIC_API_KEY not found in environment")
+            if "OPENAI_API_KEY" not in os.environ:
+                raise ValueError("OPENAI_API_KEY not found in environment")
+            
             anthropic_client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
             openai_client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
+            logger.debug("API clients initialized successfully")
             
             async def get_openai_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
+                    logger.debug(f"Sending request to OpenAI model: {model}")
                     response = await openai_client.chat.completions.create(
                         model=model,
                         messages=[
@@ -159,6 +169,7 @@ class ConsortiumOrchestrator:
 
             async def get_anthropic_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
+                    logger.debug(f"Sending request to Anthropic model: {model}")
                     response = await anthropic_client.messages.create(
                         model=model,
                         max_tokens=1024,
@@ -181,7 +192,8 @@ class ConsortiumOrchestrator:
                     return {"model": model, "error": str(e)}
 
             async def get_model_response(model: str) -> Dict[str, Any]:
-                if model == "gpt-4o":
+                logger.debug(f"Processing request for model: {model}")
+                if "gpt-4" in model:  # Handle any GPT-4 variant
                     return await get_openai_response(model, prompt)
                 else:
                     return await get_anthropic_response(model, prompt)
@@ -205,19 +217,20 @@ class ConsortiumOrchestrator:
                 for r in responses
             ])
 
-            arbiter_prompt = f"""As an expert judge, analyze and synthesize these model responses:
+            arbiter_prompt = f"""You are an expert judge tasked with analyzing and synthesizing multiple AI responses.
+Please review the following responses and provide a synthesized answer:
 
 Original Prompt: {original_prompt}
 
 Model Responses:
 {formatted_responses}
 
-Provide your synthesis following this structure:
-1. Analyze the strengths and weaknesses of each response
-2. Synthesize a comprehensive answer that combines the best insights
-3. Assess confidence in the synthesis (0-1)
-4. Note any important dissenting views
-5. Suggest specific areas for refinement if needed
+Analyze these responses and provide:
+1. A synthesized answer that combines the best insights
+2. Your confidence in this synthesis (0-1)
+3. An analysis of the responses
+4. Any notable dissenting views
+5. Whether further iteration is needed
 
 Format your response using these XML tags:
 <synthesis>[Your synthesized response]</synthesis>
@@ -227,8 +240,9 @@ Format your response using these XML tags:
 <needs_iteration>true/false</needs_iteration>
 <refinement_areas>[Areas needing more exploration]</refinement_areas>"""
 
-            # Use the specified arbiter model (Claude-3-5-haiku-latest by default)
-            arbiter_model = self.arbiter if self.arbiter else "claude-3-5-haiku-latest"
+            # Use the specified arbiter model (Claude-3-haiku-20240307 by default)
+            arbiter_model = self.arbiter or "claude-3-haiku-20240307"
+            logger.debug(f"Using arbiter model: {arbiter_model}")
             
             response = await client.messages.create(
                 model=arbiter_model,

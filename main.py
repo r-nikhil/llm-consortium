@@ -18,11 +18,16 @@ if not os.environ.get("ANTHROPIC_API_KEY"):
 
 # Configure models for response generation
 DEFAULT_MODELS = [
-    "gpt-4o",  # OpenAI's latest model
-    "claude-3-5-sonnet-latest"  # Anthropic's latest Sonnet model
+    "gpt-4-1106-preview",  # OpenAI's GPT-4 Turbo model
+    "claude-3-sonnet-20240229"  # Anthropic's latest Sonnet model
 ]
 
-JUDGE_MODEL = "claude-3-5-haiku-latest"  # Using Haiku as judge
+JUDGE_MODEL = "claude-3-haiku-20240307"  # Using Haiku as judge
+
+# Verify environment variables
+if not os.environ.get("OPENAI_API_KEY"):
+    logger.error("OPENAI_API_KEY not found in environment variables")
+    raise RuntimeError("OPENAI_API_KEY is required to run this application")
 
 # Custom system prompt for our use case
 SYSTEM_PROMPT = """Please follow these steps when formulating your response:
