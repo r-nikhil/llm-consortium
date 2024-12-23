@@ -51,21 +51,21 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    async function copySynthesis() {
-    const text = document.getElementById('synthesisText').textContent;
-    try {
-        await navigator.clipboard.writeText(text);
-        const btn = document.querySelector('.copy-btn');
-        btn.innerHTML = '<i class="fas fa-check"></i>';
-        setTimeout(() => {
-            btn.innerHTML = '<i class="fas fa-copy"></i>';
-        }, 2000);
-    } catch (err) {
-        console.error('Failed to copy text:', err);
-    }
-}
+    window.copySynthesis = async function() {
+        const text = document.getElementById('synthesisText').textContent;
+        try {
+            await navigator.clipboard.writeText(text);
+            const btn = document.querySelector('.copy-btn');
+            btn.innerHTML = '<i class="fas fa-check"></i>';
+            setTimeout(() => {
+                btn.innerHTML = '<i class="fas fa-copy"></i>';
+            }, 2000);
+        } catch (err) {
+            console.error('Failed to copy text:', err);
+        }
+    };
 
-function displayResults(result) {
+    function displayResults(result) {
         // Clear previous responses
         modelResponsesDiv.innerHTML = '';
         
