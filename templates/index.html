@@ -166,61 +166,61 @@
                     </div>
                 </div>
             </div>
-        </div>
         <div class="accordion-item">
-            <h3 class="accordion-header">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">
-                    How are individual model confidence scores calculated?
-                </button>
-            </h3>
-            <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                <div class="accordion-body">
-                    Each model (GPT-4 and Claude 3 Sonnet) provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
-                    <ul>
-                        <li>The model's understanding of the prompt</li>
-                        <li>The completeness of its response</li>
-                        <li>The reliability of information provided</li>
-                        <li>Any ambiguities or uncertainties in the response</li>
-                    </ul>
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">
+                        How are individual model confidence scores calculated?
+                    </button>
+                </h3>
+                <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body">
+                        Each model (GPT-4 and Claude 3 Sonnet) provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
+                        <ul>
+                            <li>The model's understanding of the prompt</li>
+                            <li>The completeness of its response</li>
+                            <li>The reliability of information provided</li>
+                            <li>Any ambiguities or uncertainties in the response</li>
+                        </ul>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="accordion-item">
-            <h3 class="accordion-header">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6">
-                    How is the final confidence score calculated?
-                </button>
-            </h3>
-            <div id="faq6" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                <div class="accordion-body">
-                    The final confidence score is determined by the judge model (Claude 3 Haiku) based on multiple factors:
-                    <ul>
-                        <li>Agreement between model responses</li>
-                        <li>Completeness of the synthesized answer</li>
-                        <li>Quality of supporting evidence</li>
-                        <li>Resolution of any contradictions</li>
-                        <li>Overall coherence of the final response</li>
-                    </ul>
-                    This score represents the judge's confidence in the quality and reliability of the synthesized response.
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6">
+                        How is the final confidence score calculated?
+                    </button>
+                </h3>
+                <div id="faq6" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body">
+                        The final confidence score is determined by the judge model (Claude 3 Haiku) based on multiple factors:
+                        <ul>
+                            <li>Agreement between model responses</li>
+                            <li>Completeness of the synthesized answer</li>
+                            <li>Quality of supporting evidence</li>
+                            <li>Resolution of any contradictions</li>
+                            <li>Overall coherence of the final response</li>
+                        </ul>
+                        This score represents the judge's confidence in the quality and reliability of the synthesized response.
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="accordion-item">
-            <h3 class="accordion-header">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq7">
-                    Why might the final confidence score differ from individual model scores?
-                </button>
-            </h3>
-            <div id="faq7" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                <div class="accordion-body">
-                    The final confidence score can be higher or lower than individual model scores because:
-                    <ul>
-                        <li>Strong agreement between models can increase confidence</li>
-                        <li>Complementary insights from different models can create a more complete answer</li>
-                        <li>The judge model validates and fact-checks the combined response</li>
-                        <li>Contradictions between models might lower the final confidence</li>
-                        <li>The synthesis process may resolve uncertainties present in individual responses</li>
-                    </ul>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq7">
+                        Why might the final confidence score differ from individual model scores?
+                    </button>
+                </h3>
+                <div id="faq7" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body">
+                        The final confidence score can be higher or lower than individual model scores because:
+                        <ul>
+                            <li>Strong agreement between models can increase confidence</li>
+                            <li>Complementary insights from different models can create a more complete answer</li>
+                            <li>The judge model validates and fact-checks the combined response</li>
+                            <li>Contradictions between models might lower the final confidence</li>
+                            <li>The synthesis process may resolve uncertainties present in individual responses</li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>
