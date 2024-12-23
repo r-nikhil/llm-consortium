@@ -170,8 +170,8 @@ class ConsortiumOrchestrator:
             async def get_anthropic_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
                     logger.debug(f"Sending request to Anthropic model: {model}")
-                    # Ensure model name is in correct format
-                    if not any(prefix in model for prefix in ["claude-3-", "claude-2"]):
+                    # Ensure model name is in correct format for Claude models
+                    if not any(prefix in model for prefix in ["claude-3-5-"]):
                         logger.error(f"Invalid model name format: {model}")
                         return {"model": model, "error": "Invalid model name format"}
                     
