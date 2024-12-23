@@ -9,4 +9,7 @@ dependencies = [
     "flask-sqlalchemy>=3.1.1",
     "psycopg2-binary>=2.9.10",
     "llm-consortium>=0.2",
+    "anthropic>=0.42.0",
+    "click>=8.1.8",
+    "sqlite-utils>=3.38",
 ]

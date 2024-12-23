@@ -1,7 +1,7 @@
 import logging
 import os
 from flask import Flask, render_template, request, jsonify
-from llm_consortium import ConsortiumOrchestrator, DEFAULT_SYSTEM_PROMPT
+from llm_consortium import ConsortiumOrchestrator
 import asyncio
 
 # Configure logging
