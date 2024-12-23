@@ -100,6 +100,75 @@
         </div>
     </div>
 
+    <!-- FAQ Section -->
+    <div class="container mt-5">
+        <h2 class="mb-4">Frequently Asked Questions</h2>
+        <div class="accordion" id="faqAccordion">
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                        How does the LLM Consortium work?
+                    </button>
+                </h3>
+                <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body">
+                        The LLM Consortium works by sending your prompt to multiple AI models (currently GPT-4 and Claude 3 Sonnet) in parallel. Each model processes your request independently, and then a judge model (Claude 3 Haiku) analyzes and synthesizes their responses to provide the best possible answer.
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                        What are the multiple iterations?
+                    </button>
+                </h3>
+                <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body">
+                        If the judge model's confidence in the synthesized answer is below 0.8, the system will automatically initiate another iteration. In each iteration, the models receive refined prompts based on previous responses. This process continues until either the confidence threshold is met or the maximum of 3 iterations is reached.
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                        How is the response quality ensured?
+                    </button>
+                </h3>
+                <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body">
+                        The judge model (Claude 3 Haiku) analyzes responses based on multiple criteria:
+                        <ul>
+                            <li>Completeness and accuracy of information</li>
+                            <li>Consistency between model responses</li>
+                            <li>Presence of any dissenting views</li>
+                            <li>Areas that might need refinement</li>
+                        </ul>
+                        This analysis results in a confidence score, and the system will iterate if needed to improve the response quality.
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
+                        What happens during response synthesis?
+                    </button>
+                </h3>
+                <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body">
+                        The synthesis process involves:
+                        <ul>
+                            <li>Combining the best insights from all model responses</li>
+                            <li>Identifying and resolving any contradictions</li>
+                            <li>Highlighting important dissenting views</li>
+                            <li>Providing a confidence score for the final answer</li>
+                            <li>Suggesting areas that might need further exploration</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <footer class="footer mt-5 py-3 bg-dark">
         <div class="container text-center">
             <span class="text-muted">Made with <i class="fas fa-heart text-danger"></i> by <a href="https://rnikhil.com/about" target="_blank">Nikhil</a></span>
