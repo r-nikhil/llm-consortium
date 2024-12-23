@@ -19,10 +19,15 @@ if not os.environ.get("ANTHROPIC_API_KEY"):
 # Configure models for response generation
 DEFAULT_MODELS = [
     "gpt-4-1106-preview",  # OpenAI's GPT-4 Turbo model
-    "claude-3-sonnet-20240229"  # Anthropic's latest Sonnet model
+    "claude-3-opus-20240229"  # Anthropic's Claude 3 Opus model
 ]
 
-JUDGE_MODEL = "claude-3-haiku-20240307"  # Using Haiku as judge
+JUDGE_MODEL = "claude-3-opus-20240229"  # Using Opus as judge for better synthesis
+
+logger.info("Configured models:")
+for model in DEFAULT_MODELS:
+    logger.info(f"- Response model: {model}")
+logger.info(f"Judge model: {JUDGE_MODEL}")
 
 # Verify environment variables
 if not os.environ.get("OPENAI_API_KEY"):

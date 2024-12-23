@@ -170,6 +170,11 @@ class ConsortiumOrchestrator:
             async def get_anthropic_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
                     logger.debug(f"Sending request to Anthropic model: {model}")
+                    # Ensure model name is in correct format
+                    if not any(prefix in model for prefix in ["claude-3-", "claude-2"]):
+                        logger.error(f"Invalid model name format: {model}")
+                        return {"model": model, "error": "Invalid model name format"}
+                    
                     response = await anthropic_client.messages.create(
                         model=model,
                         max_tokens=1024,
@@ -177,6 +182,11 @@ class ConsortiumOrchestrator:
                         system=self.system_prompt,
                         messages=[{"role": "user", "content": prompt}]
                     )
+                    
+                    if not response.content:
+                        logger.error("Empty response from Anthropic API")
+                        return {"model": model, "error": "Empty response from API"}
+                        
                     text = response.content[0].text
                     confidence = self._extract_confidence(text)
                     
@@ -185,11 +195,13 @@ class ConsortiumOrchestrator:
                         "response": text,
                         "confidence": confidence
                     }
+                    logger.debug(f"Successful response from {model}")
                     log_response(result, model)
                     return result
                 except Exception as e:
-                    logger.error(f"Error getting Anthropic response: {e}")
-                    return {"model": model, "error": str(e)}
+                    error_msg = f"Error getting Anthropic response for {model}: {str(e)}"
+                    logger.error(error_msg)
+                    return {"model": model, "error": error_msg}
 
             async def get_model_response(model: str) -> Dict[str, Any]:
                 logger.debug(f"Processing request for model: {model}")
