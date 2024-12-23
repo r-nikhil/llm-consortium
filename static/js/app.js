@@ -115,17 +115,24 @@ document.addEventListener('DOMContentLoaded', function() {
             modelResponsesDiv.insertAdjacentHTML('beforeend', responseHtml);
         });
 
+        // Function to escape HTML and preserve formatting
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
         // Display synthesis results
         const synthesis = result.synthesis;
         const confidencePercentage = (synthesis.confidence * 100).toFixed(1);
         
         confidenceBar.style.width = `${confidencePercentage}%`;
         confidenceText.textContent = `${confidencePercentage}%`;
-        synthesisText.textContent = synthesis.synthesis;
-        analysisText.textContent = synthesis.analysis;
+        synthesisText.innerHTML = escapeHtml(synthesis.synthesis);
+        analysisText.innerHTML = escapeHtml(synthesis.analysis);
         
         if (synthesis.dissent) {
-            dissentText.textContent = synthesis.dissent;
+            dissentText.innerHTML = escapeHtml(synthesis.dissent);
             dissentSection.classList.remove('d-none');
         } else {
             dissentSection.classList.add('d-none');
