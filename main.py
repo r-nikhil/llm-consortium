@@ -5,8 +5,9 @@ from llm_consortium import ConsortiumOrchestrator
 import asyncio
 
 # Configure logging
-logging.basicConfig(level=logging.DEBUG,
-                   format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logging.basicConfig(
+    level=logging.DEBUG,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
@@ -19,7 +20,7 @@ if not os.environ.get("GOOGLE_API_KEY"):
 # Configure models for response generation
 DEFAULT_MODELS = [
     "gpt-4o",  # OpenAI's latest model
-    "gemini-2.0-flash-exp"  # Google's latest Gemini model
+    "gemini-1.5-pro"  # Google's latest Gemini model
 ]
 
 JUDGE_MODEL = "claude-3-5-haiku-latest"  # Using Haiku as judge
@@ -65,10 +66,12 @@ Your response should follow this structure:
 
 Remember to be thorough in your reasoning, clear in your explanations, and precise in your confidence assessment. Your contribution is valuable to the consortium's collaborative problem-solving efforts."""
 
+
 @app.route('/')
 def index():
     """Render the main page."""
     return render_template('index.html')
+
 
 @app.route('/process', methods=['POST'])
 async def process_prompt():
@@ -78,7 +81,8 @@ async def process_prompt():
         if not prompt:
             return jsonify({'error': 'No prompt provided'}), 400
 
-        logger.info(f"Processing prompt: {prompt[:100]}...")  # Log first 100 chars of prompt
+        logger.info(f"Processing prompt: {prompt[:100]}..."
+                    )  # Log first 100 chars of prompt
 
         # Create orchestrator with custom settings for multi-model synthesis
         orchestrator = ConsortiumOrchestrator(
@@ -86,8 +90,7 @@ async def process_prompt():
             system_prompt=SYSTEM_PROMPT,
             confidence_threshold=0.8,
             max_iterations=3,  # Allow more iterations for better consensus
-            arbiter=JUDGE_MODEL
-        )
+            arbiter=JUDGE_MODEL)
 
         # Run the orchestration
         try:
@@ -97,12 +100,11 @@ async def process_prompt():
             result = await orchestrator.orchestrate(prompt)
 
             logger.info("Successfully processed prompt")
-            logger.debug(f"Result synthesis confidence: {result['synthesis']['confidence']}")
+            logger.debug(
+                f"Result synthesis confidence: {result['synthesis']['confidence']}"
+            )
 
-            return jsonify({
-                'success': True,
-                'result': result
-            })
+            return jsonify({'success': True, 'result': result})
         except Exception as e:
             logger.exception("Error during orchestration")
             return jsonify({
@@ -114,10 +116,8 @@ async def process_prompt():
 
     except Exception as e:
         logger.exception("Error processing request")
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
+        return jsonify({'success': False, 'error': str(e)}), 500
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

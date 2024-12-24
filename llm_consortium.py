@@ -208,16 +208,14 @@ class ConsortiumOrchestrator:
                     # Prepare the prompt with our system prompt format
                     formatted_prompt = f"{self.system_prompt}\n\nUser Query: {prompt}"
 
-                    # Configure the model with correct logprobs settings
+                    # Configure the model without logprobs since it's not supported
                     gemini_model = genai.GenerativeModel(model)
                     response = await asyncio.to_thread(
                         gemini_model.generate_content,
                         formatted_prompt,
                         generation_config=genai.types.GenerationConfig(
                             temperature=0.7,
-                            candidate_count=1,
-                            response_logprobs=True,  # Enable response logprobs
-                            logprobs=5  # Set logprobs within valid range [0,5]
+                            candidate_count=1
                         )
                     )
 
@@ -227,23 +225,15 @@ class ConsortiumOrchestrator:
 
                     text = response.text
 
-                    # Extract logprobs from Gemini response with proper error handling
-                    logprobs = []
-                    if hasattr(response, 'candidates') and response.candidates:
-                        for candidate in response.candidates:
-                            if hasattr(candidate, 'logprobs'):
-                                logprobs.extend(
-                                    [lp for lp in candidate.logprobs if lp is not None]
-                                )
-
-                    confidence = self._calculate_confidence_from_logprobs(logprobs)
-                    logger.debug(f"Gemini confidence calculated: {confidence}")
+                    # Extract confidence from response text pattern since logprobs aren't available
+                    confidence = self._extract_confidence(text)
+                    logger.debug(f"Gemini confidence calculated from response: {confidence}")
 
                     result = {
                         "model": model,
                         "response": text,
                         "confidence": confidence,
-                        "logprobs": logprobs
+                        "logprobs": []  # Empty logprobs for Gemini
                     }
                     logger.debug(f"Successful response from {model}")
                     log_response(result, model)
