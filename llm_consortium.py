@@ -128,6 +128,23 @@ class ConsortiumOrchestrator:
             }
         }
 
+    def _calculate_confidence_from_logprobs(self, logprobs) -> float:
+        """Calculate confidence score from token log probabilities."""
+        if not logprobs:
+            return 0.5  # default confidence if no logprobs available
+
+        # Convert log probabilities to raw probabilities
+        probs = [2**logprob for logprob in logprobs]
+
+        # Calculate average probability
+        avg_prob = sum(probs) / len(probs)
+
+        # Convert to confidence score between 0 and 1
+        # Using sigmoid-like scaling to emphasize mid-range differences
+        confidence = 1 / (1 + pow(2.71828, -10 * (avg_prob - 0.5)))
+
+        return min(1.0, max(0.0, confidence))
+
     async def _get_model_responses(self, prompt: str) -> List[Dict[str, Any]]:
         """Get responses from all models in parallel."""
         logger.debug("Starting to get model responses")
@@ -154,15 +171,26 @@ class ConsortiumOrchestrator:
                             {"role": "system", "content": self.system_prompt},
                             {"role": "user", "content": prompt}
                         ],
-                        temperature=0.7
+                        temperature=0.7,
+                        logprobs=True,
+                        top_logprobs=1
                     )
                     text = response.choices[0].message.content
-                    confidence = self._extract_confidence(text)
+
+                    # Extract logprobs from the response
+                    logprobs = [
+                        choice.logprobs.top_logprobs[0].logprob 
+                        for choice in response.choices
+                        if choice.logprobs and choice.logprobs.top_logprobs
+                    ]
+
+                    confidence = self._calculate_confidence_from_logprobs(logprobs)
 
                     result = {
                         "model": model,
                         "response": text,
-                        "confidence": confidence
+                        "confidence": confidence,
+                        "logprobs": logprobs
                     }
                     log_response(result, model)
                     return result
@@ -184,7 +212,8 @@ class ConsortiumOrchestrator:
                         formatted_prompt,
                         generation_config=genai.types.GenerationConfig(
                             temperature=0.7,
-                            candidate_count=1
+                            candidate_count=1,
+                            logprobs=True
                         )
                     )
 
@@ -193,12 +222,21 @@ class ConsortiumOrchestrator:
                         return {"model": model, "error": "Empty response from API"}
 
                     text = response.text
-                    confidence = self._extract_confidence(text)
+
+                    # Extract logprobs from Gemini response
+                    logprobs = []
+                    if hasattr(response, 'candidates') and response.candidates:
+                        for candidate in response.candidates:
+                            if hasattr(candidate, 'token_logprobs'):
+                                logprobs.extend(candidate.token_logprobs)
+
+                    confidence = self._calculate_confidence_from_logprobs(logprobs)
 
                     result = {
                         "model": model,
                         "response": text,
-                        "confidence": confidence
+                        "confidence": confidence,
+                        "logprobs": logprobs
                     }
                     logger.debug(f"Successful response from {model}")
                     log_response(result, model)
@@ -230,24 +268,35 @@ class ConsortiumOrchestrator:
             from anthropic import AsyncAnthropic
             client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
-            # Format responses for the arbiter
+            # Calculate weighted responses based on logprob-derived confidence
+            valid_responses = [r for r in responses if "error" not in r]
+            total_confidence = sum(r["confidence"] for r in valid_responses)
+
+            if total_confidence == 0:
+                weights = [1/len(valid_responses)] * len(valid_responses)
+            else:
+                weights = [r["confidence"]/total_confidence for r in valid_responses]
+
+            # Format responses for the arbiter with confidence scores
             formatted_responses = "\n\n".join([
-                f"Model: {r['model']}\nResponse: {r.get('response', 'Error: ' + r.get('error', ''))}"
+                f"Model: {r['model']}\nResponse: {r.get('response', 'Error: ' + r.get('error', ''))}\nConfidence: {r.get('confidence', 0)}"
                 for r in responses
             ])
 
             arbiter_prompt = f"""You are an expert judge tasked with analyzing and synthesizing multiple AI responses.
-Please review the following responses and provide a synthesized answer:
+Please review the following responses and provide a synthesized answer. Each response includes a confidence score based on the model's token probabilities:
 
 Original Prompt: {original_prompt}
 
 Model Responses:
 {formatted_responses}
 
+Consider the confidence scores when synthesizing the response. Higher confidence responses should be weighted more heavily.
+
 Analyze these responses and provide:
-1. A synthesized answer that combines the best insights
+1. A synthesized answer that combines the best insights, weighted by confidence scores
 2. Your confidence in this synthesis (0-1)
-3. An analysis of the responses
+3. An analysis of the responses and their relative reliability
 4. Any notable dissenting views
 5. Whether further iteration is needed
 
@@ -259,10 +308,10 @@ Format your response using these XML tags:
 <needs_iteration>true/false</needs_iteration>
 <refinement_areas>[Areas needing more exploration]</refinement_areas>"""
 
-            # Use the specified arbiter model (Claude-3-haiku-20240307 by default)
+            # Use the specified arbiter model
             arbiter_model = self.arbiter or "claude-3-haiku-20240307"
             logger.debug(f"Using arbiter model: {arbiter_model}")
-            
+
             response = await client.messages.create(
                 model=arbiter_model,
                 max_tokens=2048,
@@ -273,6 +322,15 @@ Format your response using these XML tags:
 
             text = response.content[0].text
             result = self._parse_arbiter_response(text)
+
+            # Adjust final confidence based on both arbiter confidence and weighted model confidences
+            arbiter_weight = 0.7  # Give 70% weight to arbiter's confidence
+            model_weight = 0.3    # Give 30% weight to weighted model confidences
+            result["confidence"] = (
+                arbiter_weight * result["confidence"] +
+                model_weight * sum(w * r["confidence"] for w, r in zip(weights, valid_responses))
+            )
+
             log_response({"response": text, "confidence": result["confidence"]}, arbiter_model)
             return result
 
