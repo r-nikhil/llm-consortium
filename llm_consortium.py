@@ -146,7 +146,7 @@ class ConsortiumOrchestrator:
                         # Simplified prompt for O1 models
                         messages = [{
                             "role": "user",
-                            "content": f"Respond to this prompt: {prompt}\nProvide your response with a confidence score between 0 and 1. If possible Write your rationililty/reasoning process inside <thought_process> tags"
+                            "content": f"Respond to this prompt: {prompt}\nProvide your response with a confidence score between 0 and 1. Write your thought process inside <thought_process> tags if possible."
                         }]
                     else:
                         messages = [
