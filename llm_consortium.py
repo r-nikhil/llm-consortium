@@ -141,14 +141,18 @@ class ConsortiumOrchestrator:
             async def get_openai_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
                     logger.debug(f"Sending request to OpenAI model: {model}")
-                    messages = (
-                        [{"role": "user", "content": f"{self.system_prompt}\n\n{prompt}"}]
-                        if "o1" in model.lower()
-                        else [
+                    messages = []
+                    if "o1" in model.lower():
+                        # Simplified prompt for O1 models
+                        messages = [{
+                            "role": "user",
+                            "content": f"Respond to this prompt: {prompt}\nProvide your response with a confidence score between 0 and 1."
+                        }]
+                    else:
+                        messages = [
                             {"role": "system", "content": self.system_prompt},
                             {"role": "user", "content": prompt}
                         ]
-                    )
                     # O1 models don't support temperature parameter
                     params = {
                         'model': model,
