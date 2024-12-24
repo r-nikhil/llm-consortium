@@ -177,14 +177,17 @@ class ConsortiumOrchestrator:
                     )
                     text = response.choices[0].message.content
 
-                    # Extract logprobs from the response
-                    logprobs = [
-                        choice.logprobs.top_logprobs[0].logprob 
-                        for choice in response.choices
-                        if choice.logprobs and choice.logprobs.top_logprobs
-                    ]
+                    # Extract logprobs from the response with proper error handling
+                    logprobs = []
+                    for choice in response.choices:
+                        if hasattr(choice, 'logprobs'):
+                            if hasattr(choice.logprobs, 'content'):  # Updated attribute path
+                                for token in choice.logprobs.content:
+                                    if hasattr(token, 'logprob'):
+                                        logprobs.append(token.logprob)
 
                     confidence = self._calculate_confidence_from_logprobs(logprobs)
+                    logger.debug(f"OpenAI confidence calculated: {confidence}")
 
                     result = {
                         "model": model,
@@ -205,7 +208,7 @@ class ConsortiumOrchestrator:
                     # Prepare the prompt with our system prompt format
                     formatted_prompt = f"{self.system_prompt}\n\nUser Query: {prompt}"
 
-                    # Configure the model
+                    # Configure the model with correct logprobs settings
                     gemini_model = genai.GenerativeModel(model)
                     response = await asyncio.to_thread(
                         gemini_model.generate_content,
@@ -213,7 +216,8 @@ class ConsortiumOrchestrator:
                         generation_config=genai.types.GenerationConfig(
                             temperature=0.7,
                             candidate_count=1,
-                            logprobs=True
+                            response_logprobs=True,  # Enable response logprobs
+                            logprobs=5  # Set logprobs within valid range [0,5]
                         )
                     )
 
@@ -223,14 +227,17 @@ class ConsortiumOrchestrator:
 
                     text = response.text
 
-                    # Extract logprobs from Gemini response
+                    # Extract logprobs from Gemini response with proper error handling
                     logprobs = []
                     if hasattr(response, 'candidates') and response.candidates:
                         for candidate in response.candidates:
-                            if hasattr(candidate, 'token_logprobs'):
-                                logprobs.extend(candidate.token_logprobs)
+                            if hasattr(candidate, 'logprobs'):
+                                logprobs.extend(
+                                    [lp for lp in candidate.logprobs if lp is not None]
+                                )
 
                     confidence = self._calculate_confidence_from_logprobs(logprobs)
+                    logger.debug(f"Gemini confidence calculated: {confidence}")
 
                     result = {
                         "model": model,
@@ -270,12 +277,29 @@ class ConsortiumOrchestrator:
 
             # Calculate weighted responses based on logprob-derived confidence
             valid_responses = [r for r in responses if "error" not in r]
+
+            # Handle case when there are no valid responses
+            if not valid_responses:
+                logger.warning("No valid responses to synthesize")
+                return {
+                    "synthesis": "Unable to synthesize responses due to errors",
+                    "confidence": 0,
+                    "analysis": "All models returned errors",
+                    "dissent": "",
+                    "needs_iteration": False,
+                    "refinement_areas": []
+                }
+
             total_confidence = sum(r["confidence"] for r in valid_responses)
 
+            # Handle case when total confidence is zero
             if total_confidence == 0:
-                weights = [1/len(valid_responses)] * len(valid_responses)
+                logger.warning("Total confidence is zero, using equal weights")
+                weights = [1.0 / len(valid_responses)] * len(valid_responses)
             else:
                 weights = [r["confidence"]/total_confidence for r in valid_responses]
+
+            logger.debug(f"Calculated weights: {weights}")
 
             # Format responses for the arbiter with confidence scores
             formatted_responses = "\n\n".join([
@@ -326,11 +350,17 @@ Format your response using these XML tags:
             # Adjust final confidence based on both arbiter confidence and weighted model confidences
             arbiter_weight = 0.7  # Give 70% weight to arbiter's confidence
             model_weight = 0.3    # Give 30% weight to weighted model confidences
+
+            # Calculate weighted model confidence
+            weighted_model_confidence = sum(w * r["confidence"] for w, r in zip(weights, valid_responses))
+
+            # Combine arbiter and model confidences
             result["confidence"] = (
                 arbiter_weight * result["confidence"] +
-                model_weight * sum(w * r["confidence"] for w, r in zip(weights, valid_responses))
+                model_weight * weighted_model_confidence
             )
 
+            logger.debug(f"Final synthesis confidence: {result['confidence']}")
             log_response({"response": text, "confidence": result["confidence"]}, arbiter_model)
             return result
 
