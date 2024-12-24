@@ -349,11 +349,12 @@ Please provide a new response addressing these refinement areas."""
 
 # Initialize logging
 logger.debug("llm_consortium module initialized")
-    def _calculate_confidence_from_logprobs(self, avg_logprob: float) -> float:
-        """Convert average log probability to confidence score using softmax normalization."""
-        # Convert log prob to probability
-        prob = math.exp(avg_logprob)
-        # Normalize to 0-1 range using sigmoid function
-        confidence = 1 / (1 + math.exp(-prob))
-        # Scale to ensure reasonable confidence distribution
-        return min(max(confidence * 1.5, 0.0), 1.0)
+
+def _calculate_confidence_from_logprobs(self, avg_logprob: float) -> float:
+    """Convert average log probability to confidence score using softmax normalization."""
+    # Convert log prob to probability
+    prob = math.exp(avg_logprob)
+    # Normalize to 0-1 range using sigmoid function
+    confidence = 1 / (1 + math.exp(-prob))
+    # Scale to ensure reasonable confidence distribution
+    return min(max(confidence * 1.5, 0.0), 1.0)
