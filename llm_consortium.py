@@ -154,10 +154,14 @@ class ConsortiumOrchestrator:
                             {"role": "system", "content": self.system_prompt},
                             {"role": "user", "content": prompt}
                         ],
-                        temperature=0.7
+                        temperature=0.7,
+                        logprobs=True,
+                        top_logprobs=1
                     )
                     text = response.choices[0].message.content
-                    confidence = self._extract_confidence(text)
+                    logprobs = response.choices[0].logprobs.content[0].top_logprobs
+                    avg_logprob = sum(lp[0].logprob for lp in logprobs) / len(logprobs)
+                    confidence = self._calculate_confidence_from_logprobs(avg_logprob)
 
                     result = {
                         "model": model,
@@ -184,7 +188,8 @@ class ConsortiumOrchestrator:
                         formatted_prompt,
                         generation_config=genai.types.GenerationConfig(
                             temperature=0.7,
-                            candidate_count=1
+                            candidate_count=1,
+                            logprobs=True
                         )
                     )
 
@@ -193,7 +198,9 @@ class ConsortiumOrchestrator:
                         return {"model": model, "error": "Empty response from API"}
 
                     text = response.text
-                    confidence = self._extract_confidence(text)
+                    logprobs = response.token_logprobs
+                    avg_logprob = sum(logprobs) / len(logprobs) if logprobs else -1.0
+                    confidence = self._calculate_confidence_from_logprobs(avg_logprob)
 
                     result = {
                         "model": model,
@@ -342,3 +349,11 @@ Please provide a new response addressing these refinement areas."""
 
 # Initialize logging
 logger.debug("llm_consortium module initialized")
+    def _calculate_confidence_from_logprobs(self, avg_logprob: float) -> float:
+        """Convert average log probability to confidence score using softmax normalization."""
+        # Convert log prob to probability
+        prob = math.exp(avg_logprob)
+        # Normalize to 0-1 range using sigmoid function
+        confidence = 1 / (1 + math.exp(-prob))
+        # Scale to ensure reasonable confidence distribution
+        return min(max(confidence * 1.5, 0.0), 1.0)
