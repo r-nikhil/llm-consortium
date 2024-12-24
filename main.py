@@ -25,7 +25,7 @@ if not os.environ.get("OPENAI_API_KEY"):
 # do not change this unless explicitly requested by the user
 DEFAULT_MODELS = [
     "gpt-4o",  # OpenAI's latest GPT-4 model
-    "o1"       # OpenAI's latest O1 model
+    "o1-mini"       # OpenAI's latest O1 model
 ]
 
 JUDGE_MODEL = "claude-3-5-haiku-latest"  # Using Haiku as judge
