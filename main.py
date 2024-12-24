@@ -12,14 +12,14 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 
 # Verify API key is available
-if not os.environ.get("ANTHROPIC_API_KEY"):
-    logger.error("ANTHROPIC_API_KEY not found in environment variables")
-    raise RuntimeError("ANTHROPIC_API_KEY is required to run this application")
+if not os.environ.get("GOOGLE_API_KEY"):
+    logger.error("GOOGLE_API_KEY not found in environment variables")
+    raise RuntimeError("GOOGLE_API_KEY is required to run this application")
 
 # Configure models for response generation
 DEFAULT_MODELS = [
     "gpt-4o",  # OpenAI's latest model
-    "claude-3-5-sonnet-latest"  # Anthropic's latest Sonnet model
+    "gemini-2.0-flash-exp"  # Google's latest Gemini model
 ]
 
 JUDGE_MODEL = "claude-3-5-haiku-latest"  # Using Haiku as judge
@@ -95,10 +95,10 @@ async def process_prompt():
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             result = await orchestrator.orchestrate(prompt)
-            
+
             logger.info("Successfully processed prompt")
             logger.debug(f"Result synthesis confidence: {result['synthesis']['confidence']}")
-            
+
             return jsonify({
                 'success': True,
                 'result': result

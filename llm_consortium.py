@@ -7,11 +7,15 @@ import re
 import pathlib
 import click
 import sqlite_utils
+import google.generativeai as genai
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG,
                    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+# Initialize Google API
+genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
 
 def user_dir() -> pathlib.Path:
     """Get or create user directory for storing application data."""
@@ -131,17 +135,16 @@ class ConsortiumOrchestrator:
             # Import and initialize clients
             from anthropic import AsyncAnthropic
             from openai import AsyncOpenAI
-            
+
             logger.debug("Checking API keys...")
-            if "ANTHROPIC_API_KEY" not in os.environ:
-                raise ValueError("ANTHROPIC_API_KEY not found in environment")
             if "OPENAI_API_KEY" not in os.environ:
                 raise ValueError("OPENAI_API_KEY not found in environment")
-            
-            anthropic_client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+            if "GOOGLE_API_KEY" not in os.environ:
+                raise ValueError("GOOGLE_API_KEY not found in environment")
+
             openai_client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
             logger.debug("API clients initialized successfully")
-            
+
             async def get_openai_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
                     logger.debug(f"Sending request to OpenAI model: {model}")
@@ -155,7 +158,7 @@ class ConsortiumOrchestrator:
                     )
                     text = response.choices[0].message.content
                     confidence = self._extract_confidence(text)
-                    
+
                     result = {
                         "model": model,
                         "response": text,
@@ -167,29 +170,31 @@ class ConsortiumOrchestrator:
                     logger.error(f"Error getting OpenAI response: {e}")
                     return {"model": model, "error": str(e)}
 
-            async def get_anthropic_response(model: str, prompt: str) -> Dict[str, Any]:
+            async def get_gemini_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
-                    logger.debug(f"Sending request to Anthropic model: {model}")
-                    # Ensure model name is in correct format for Claude models
-                    if not any(prefix in model for prefix in ["claude-3-5-"]):
-                        logger.error(f"Invalid model name format: {model}")
-                        return {"model": model, "error": "Invalid model name format"}
-                    
-                    response = await anthropic_client.messages.create(
-                        model=model,
-                        max_tokens=1024,
-                        temperature=0.7,
-                        system=self.system_prompt,
-                        messages=[{"role": "user", "content": prompt}]
+                    logger.debug(f"Sending request to Gemini model: {model}")
+
+                    # Prepare the prompt with our system prompt format
+                    formatted_prompt = f"{self.system_prompt}\n\nUser Query: {prompt}"
+
+                    # Configure the model
+                    gemini_model = genai.GenerativeModel(model)
+                    response = await asyncio.to_thread(
+                        gemini_model.generate_content,
+                        formatted_prompt,
+                        generation_config=genai.types.GenerationConfig(
+                            temperature=0.7,
+                            candidate_count=1
+                        )
                     )
-                    
-                    if not response.content:
-                        logger.error("Empty response from Anthropic API")
+
+                    if not response.text:
+                        logger.error("Empty response from Gemini API")
                         return {"model": model, "error": "Empty response from API"}
-                        
-                    text = response.content[0].text
+
+                    text = response.text
                     confidence = self._extract_confidence(text)
-                    
+
                     result = {
                         "model": model,
                         "response": text,
@@ -199,7 +204,7 @@ class ConsortiumOrchestrator:
                     log_response(result, model)
                     return result
                 except Exception as e:
-                    error_msg = f"Error getting Anthropic response for {model}: {str(e)}"
+                    error_msg = f"Error getting Gemini response for {model}: {str(e)}"
                     logger.error(error_msg)
                     return {"model": model, "error": error_msg}
 
@@ -207,12 +212,14 @@ class ConsortiumOrchestrator:
                 logger.debug(f"Processing request for model: {model}")
                 if "gpt-4" in model:  # Handle any GPT-4 variant
                     return await get_openai_response(model, prompt)
+                elif "gemini" in model:  # Handle Gemini models
+                    return await get_gemini_response(model, prompt)
                 else:
-                    return await get_anthropic_response(model, prompt)
+                    return {"model": model, "error": f"Unsupported model: {model}"}
 
             tasks = [get_model_response(model) for model in self.models]
             return await asyncio.gather(*tasks)
-            
+
         except Exception as e:
             logger.error(f"Error in _get_model_responses: {e}")
             return [{"model": model, "error": str(e)} for model in self.models]
