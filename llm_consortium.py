@@ -156,11 +156,17 @@ class ConsortiumOrchestrator:
                         ],
                         temperature=0.7,
                         logprobs=True,
-                        top_logprobs=1
+                        top_logprobs=5  # Request top 5 logprobs
                     )
                     text = response.choices[0].message.content
-                    logprobs = response.choices[0].logprobs.content[0].top_logprobs
-                    avg_logprob = sum(lp[0].logprob for lp in logprobs) / len(logprobs)
+                    
+                    # Handle logprobs if available
+                    logprobs = getattr(response.choices[0], 'logprobs', None)
+                    if logprobs and hasattr(logprobs, 'content'):
+                        avg_logprob = sum(token.logprob for token in logprobs.content) / len(logprobs.content)
+                    else:
+                        avg_logprob = -1.0
+                    
                     confidence = self._calculate_confidence_from_logprobs(avg_logprob)
 
                     result = {
@@ -188,8 +194,7 @@ class ConsortiumOrchestrator:
                         formatted_prompt,
                         generation_config=genai.types.GenerationConfig(
                             temperature=0.7,
-                            candidate_count=1,
-                            logprobs=True
+                            candidate_count=1
                         )
                     )
 
@@ -198,8 +203,9 @@ class ConsortiumOrchestrator:
                         return {"model": model, "error": "Empty response from API"}
 
                     text = response.text
-                    logprobs = response.token_logprobs
-                    avg_logprob = sum(logprobs) / len(logprobs) if logprobs else -1.0
+                    
+                    # Get average logprob if available
+                    avg_logprob = getattr(response, 'avgLogprobs', -1.0)
                     confidence = self._calculate_confidence_from_logprobs(avg_logprob)
 
                     result = {
