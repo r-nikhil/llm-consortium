@@ -141,12 +141,17 @@ class ConsortiumOrchestrator:
             async def get_openai_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
                     logger.debug(f"Sending request to OpenAI model: {model}")
-                    response = await openai_client.chat.completions.create(
-                        model=model,
-                        messages=[
+                    messages = (
+                        [{"role": "user", "content": f"{self.system_prompt}\n\n{prompt}"}]
+                        if "o1" in model.lower()
+                        else [
                             {"role": "system", "content": self.system_prompt},
                             {"role": "user", "content": prompt}
-                        ],
+                        ]
+                    )
+                    response = await openai_client.chat.completions.create(
+                        model=model,
+                        messages=messages,
                         temperature=0.7
                     )
                     text = response.choices[0].message.content
