@@ -30,8 +30,8 @@
                         <div>
                             <strong>Models Being Queried:</strong>
                             <div class="mt-1">
-                                <span class="badge bg-primary me-2">GPT-4o (OpenAI)</span>
-                                <span class="badge bg-success">O1 (OpenAI)</span>
+                                <span class="badge bg-primary me-2">GPT-4 (OpenAI Instance 1)</span>
+                                <span class="badge bg-success">GPT-4 (OpenAI Instance 2)</span>
                             </div>
                         </div>
                         <div class="mt-2">
@@ -121,7 +121,7 @@
                 </h3>
                 <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
                     <div class="accordion-body">
-                        The LLM Consortium works by sending your prompt to multiple AI models (currently GPT-4o and O1 (OpenAI)) in parallel. Each model processes your request independently, and then a judge model (Claude 3 Haiku) analyzes and synthesizes their responses to provide the best possible answer.
+                        The LLM Consortium works by sending your prompt to multiple instances of GPT-4 in parallel. Each instance processes your request independently, and then a judge model (Claude 3 Haiku) analyzes and synthesizes their responses to provide the best possible answer.
                     </div>
                 </div>
             </div>
@@ -183,7 +183,7 @@
                 </h3>
                 <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                     <div class="accordion-body">
-                        Each model (GPT-4o and O1 (OpenAI)) provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
+                        Each GPT-4 instance provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
                         <ul>
                             <li>The model's understanding of the prompt</li>
                             <li>The completeness of its response</li>

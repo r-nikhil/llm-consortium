@@ -21,14 +21,12 @@ if not os.environ.get("OPENAI_API_KEY"):
     raise RuntimeError("OPENAI_API_KEY is required to run this application")
 
 # Configure models for response generation
-# the newest OpenAI models are "gpt-4o" and "o1" which were released after May 13, 2024.
-# do not change this unless explicitly requested by the user
 DEFAULT_MODELS = [
-    "gpt-4o",  # OpenAI's latest GPT-4 model
-    "o1"       # OpenAI's latest O1 model
+    "gpt-4-0125-preview",  # OpenAI's latest GPT-4 model
+    "gpt-4-0125-preview"   # Using same model again for comparison
 ]
 
-JUDGE_MODEL = "claude-3-5-haiku-latest"  # Using Haiku as judge
+JUDGE_MODEL = "claude-3-haiku-latest"  # Using Haiku as judge
 
 logger.info("Configured models:")
 for model in DEFAULT_MODELS:
