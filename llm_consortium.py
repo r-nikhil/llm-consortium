@@ -149,11 +149,15 @@ class ConsortiumOrchestrator:
                             {"role": "user", "content": prompt}
                         ]
                     )
-                    response = await openai_client.chat.completions.create(
-                        model=model,
-                        messages=messages,
-                        temperature=0.7
-                    )
+                    # O1 models don't support temperature parameter
+                    params = {
+                        'model': model,
+                        'messages': messages,
+                    }
+                    if not "o1" in model.lower():
+                        params['temperature'] = 0.7
+                        
+                    response = await openai_client.chat.completions.create(**params)
                     text = response.choices[0].message.content
                     confidence = self._extract_confidence(text)
 
