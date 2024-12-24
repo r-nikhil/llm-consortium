@@ -29,10 +29,10 @@ def logs_db_path() -> pathlib.Path:
 
 class DatabaseConnection:
     _instance: Optional['DatabaseConnection'] = None
-
+    
     def __init__(self):
         self.db = sqlite_utils.Database(logs_db_path())
-
+    
     @classmethod
     def get_connection(cls) -> sqlite_utils.Database:
         """Get singleton database connection."""
@@ -52,7 +52,7 @@ def log_response(response: Dict[str, Any], model: str):
                 "response": str,
                 "confidence": float
             }, pk="timestamp")
-
+        
         # Log the response
         db["logs"].insert({
             "timestamp": datetime.utcnow().isoformat(),
@@ -92,10 +92,10 @@ class ConsortiumOrchestrator:
 
             # Get responses from all models
             model_responses = await self._get_model_responses(prompt)
-
+            
             # Have arbiter synthesize responses
             synthesis = await self._synthesize_responses(original_prompt, model_responses)
-
+            
             # Store iteration context
             self.iteration_history.append({
                 "synthesis": synthesis,
@@ -125,46 +125,37 @@ class ConsortiumOrchestrator:
         }
 
     async def _get_model_responses(self, prompt: str) -> List[Dict[str, Any]]:
-        """Get responses from OpenAI models in parallel."""
+        """Get responses from all models in parallel."""
         logger.debug("Starting to get model responses")
         try:
-            # Import and initialize OpenAI client
+            # Import and initialize clients
+            from anthropic import AsyncAnthropic
             from openai import AsyncOpenAI
-
-            logger.debug("Checking API key...")
+            
+            logger.debug("Checking API keys...")
+            if "ANTHROPIC_API_KEY" not in os.environ:
+                raise ValueError("ANTHROPIC_API_KEY not found in environment")
             if "OPENAI_API_KEY" not in os.environ:
                 raise ValueError("OPENAI_API_KEY not found in environment")
-
+            
+            anthropic_client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
             openai_client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
-            logger.debug("OpenAI client initialized successfully")
-
+            logger.debug("API clients initialized successfully")
+            
             async def get_openai_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
                     logger.debug(f"Sending request to OpenAI model: {model}")
-                    messages = []
-                    if "o1" in model.lower():
-                        # Simplified prompt for O1 models
-                        messages = [{
-                            "role": "user",
-                            "content": f"Respond to this prompt: {prompt}\nProvide your response with a confidence score between 0 and 1. Write your thought process inside <thought_process> tags if possible."
-                        }]
-                    else:
-                        messages = [
+                    response = await openai_client.chat.completions.create(
+                        model=model,
+                        messages=[
                             {"role": "system", "content": self.system_prompt},
                             {"role": "user", "content": prompt}
-                        ]
-                    # O1 models don't support temperature parameter
-                    params = {
-                        'model': model,
-                        'messages': messages,
-                    }
-                    if not "o1" in model.lower():
-                        params['temperature'] = 0.7
-                        
-                    response = await openai_client.chat.completions.create(**params)
+                        ],
+                        temperature=0.7
+                    )
                     text = response.choices[0].message.content
                     confidence = self._extract_confidence(text)
-
+                    
                     result = {
                         "model": model,
                         "response": text,
@@ -176,15 +167,58 @@ class ConsortiumOrchestrator:
                     logger.error(f"Error getting OpenAI response: {e}")
                     return {"model": model, "error": str(e)}
 
-            tasks = [get_openai_response(model, prompt) for model in self.models]
-            return await asyncio.gather(*tasks)
+            async def get_anthropic_response(model: str, prompt: str) -> Dict[str, Any]:
+                try:
+                    logger.debug(f"Sending request to Anthropic model: {model}")
+                    # Ensure model name is in correct format for Claude models
+                    if not any(prefix in model for prefix in ["claude-3-5-"]):
+                        logger.error(f"Invalid model name format: {model}")
+                        return {"model": model, "error": "Invalid model name format"}
+                    
+                    response = await anthropic_client.messages.create(
+                        model=model,
+                        max_tokens=1024,
+                        temperature=0.7,
+                        system=self.system_prompt,
+                        messages=[{"role": "user", "content": prompt}]
+                    )
+                    
+                    if not response.content:
+                        logger.error("Empty response from Anthropic API")
+                        return {"model": model, "error": "Empty response from API"}
+                        
+                    text = response.content[0].text
+                    confidence = self._extract_confidence(text)
+                    
+                    result = {
+                        "model": model,
+                        "response": text,
+                        "confidence": confidence
+                    }
+                    logger.debug(f"Successful response from {model}")
+                    log_response(result, model)
+                    return result
+                except Exception as e:
+                    error_msg = f"Error getting Anthropic response for {model}: {str(e)}"
+                    logger.error(error_msg)
+                    return {"model": model, "error": error_msg}
 
+            async def get_model_response(model: str) -> Dict[str, Any]:
+                logger.debug(f"Processing request for model: {model}")
+                if "gpt-4" in model:  # Handle any GPT-4 variant
+                    return await get_openai_response(model, prompt)
+                else:
+                    return await get_anthropic_response(model, prompt)
+
+            tasks = [get_model_response(model) for model in self.models]
+            return await asyncio.gather(*tasks)
+            
         except Exception as e:
             logger.error(f"Error in _get_model_responses: {e}")
             return [{"model": model, "error": str(e)} for model in self.models]
 
     async def _synthesize_responses(self, original_prompt: str, responses: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Have the arbiter model (Claude) synthesize and evaluate responses."""
+        """Have the arbiter model synthesize and evaluate responses."""
         try:
             from anthropic import AsyncAnthropic
             client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
@@ -221,7 +255,7 @@ Format your response using these XML tags:
             # Use the specified arbiter model (Claude-3-haiku-20240307 by default)
             arbiter_model = self.arbiter or "claude-3-haiku-20240307"
             logger.debug(f"Using arbiter model: {arbiter_model}")
-
+            
             response = await client.messages.create(
                 model=arbiter_model,
                 max_tokens=2048,

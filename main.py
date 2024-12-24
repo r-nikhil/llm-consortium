@@ -11,21 +11,15 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
-# Verify API keys are available
+# Verify API key is available
 if not os.environ.get("ANTHROPIC_API_KEY"):
     logger.error("ANTHROPIC_API_KEY not found in environment variables")
     raise RuntimeError("ANTHROPIC_API_KEY is required to run this application")
 
-if not os.environ.get("OPENAI_API_KEY"):
-    logger.error("OPENAI_API_KEY not found in environment variables")
-    raise RuntimeError("OPENAI_API_KEY is required to run this application")
-
 # Configure models for response generation
-# the newest OpenAI models are "gpt-4o" and "o1" which were released after May 13, 2024.
-# do not change this unless explicitly requested by the user
 DEFAULT_MODELS = [
-    "gpt-4o",  # OpenAI's latest GPT-4 model
-    "o1-mini"       # OpenAI's latest O1 model
+    "gpt-4o",  # OpenAI's latest model
+    "claude-3-5-sonnet-latest"  # Anthropic's latest Sonnet model
 ]
 
 JUDGE_MODEL = "claude-3-5-haiku-latest"  # Using Haiku as judge
@@ -34,6 +28,11 @@ logger.info("Configured models:")
 for model in DEFAULT_MODELS:
     logger.info(f"- Response model: {model}")
 logger.info(f"Judge model: {JUDGE_MODEL}")
+
+# Verify environment variables
+if not os.environ.get("OPENAI_API_KEY"):
+    logger.error("OPENAI_API_KEY not found in environment variables")
+    raise RuntimeError("OPENAI_API_KEY is required to run this application")
 
 # Custom system prompt for our use case
 SYSTEM_PROMPT = """Please follow these steps when formulating your response:
@@ -96,10 +95,10 @@ async def process_prompt():
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             result = await orchestrator.orchestrate(prompt)
-
+            
             logger.info("Successfully processed prompt")
             logger.debug(f"Result synthesis confidence: {result['synthesis']['confidence']}")
-
+            
             return jsonify({
                 'success': True,
                 'result': result

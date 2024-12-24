@@ -28,10 +28,10 @@
                             <span class="badge bg-info ms-2">Claude 3 Haiku</span>
                         </div>
                         <div>
-                            <strong>Models in the consortium:</strong>
+                            <strong>Models Being Queried:</strong>
                             <div class="mt-1">
-                                <span class="badge bg-primary me-2">GPT-4o (OpenAI)</span>
-                                <span class="badge bg-success">O1-mini (OpenAI)</span>
+                                <span class="badge bg-primary me-2">GPT-4 (OpenAI)</span>
+                                <span class="badge bg-success">Claude 3 Sonnet</span>
                             </div>
                         </div>
                         <div class="mt-2">
@@ -121,7 +121,7 @@
                 </h3>
                 <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
                     <div class="accordion-body">
-                        The LLM Consortium works by sending your prompt to multiple AI models (currently GPT-4o and O1-mini (OpenAI)) in parallel. Each model processes your request independently, and then a judge model (Claude 3 Haiku) analyzes and synthesizes their responses to provide the best possible answer.
+                        The LLM Consortium works by sending your prompt to multiple AI models (currently GPT-4 and Claude 3 Sonnet) in parallel. Each model processes your request independently, and then a judge model (Claude 3 Haiku) analyzes and synthesizes their responses to provide the best possible answer.
                     </div>
                 </div>
             </div>
@@ -175,7 +175,7 @@
                     </div>
                 </div>
             </div>
-            <div class="accordion-item">
+        <div class="accordion-item">
                 <h3 class="accordion-header">
                     <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">
                         How are individual model confidence scores calculated?
@@ -183,7 +183,7 @@
                 </h3>
                 <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                     <div class="accordion-body">
-                        Each model (GPT-4o and O1 (OpenAI)) provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
+                        Each model (GPT-4 and Claude 3 Sonnet) provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
                         <ul>
                             <li>The model's understanding of the prompt</li>
                             <li>The completeness of its response</li>
@@ -221,7 +221,7 @@
                 </h3>
                 <div id="faq8" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                     <div class="accordion-body">
-                        Each model (GPT-4o and O1 (OpenAI)) receives this structured prompt:
+                        Each model (GPT-4 and Claude 3 Sonnet) receives this structured prompt:
                         <pre class="mt-2">
 1. Begin by carefully considering the specific instructions provided.
 
