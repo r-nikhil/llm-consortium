@@ -13,5 +13,4 @@ dependencies = [
     "click>=8.1.8",
     "sqlite-utils>=3.38",
     "openai>=1.58.1",
-    "google-generativeai>=0.8.3",
 ]

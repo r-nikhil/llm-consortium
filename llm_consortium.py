@@ -7,15 +7,11 @@ import re
 import pathlib
 import click
 import sqlite_utils
-import google.generativeai as genai
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG,
                    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
-
-# Initialize Google API
-genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
 
 def user_dir() -> pathlib.Path:
     """Get or create user directory for storing application data."""
@@ -33,10 +29,10 @@ def logs_db_path() -> pathlib.Path:
 
 class DatabaseConnection:
     _instance: Optional['DatabaseConnection'] = None
-    
+
     def __init__(self):
         self.db = sqlite_utils.Database(logs_db_path())
-    
+
     @classmethod
     def get_connection(cls) -> sqlite_utils.Database:
         """Get singleton database connection."""
@@ -56,7 +52,7 @@ def log_response(response: Dict[str, Any], model: str):
                 "response": str,
                 "confidence": float
             }, pk="timestamp")
-        
+
         # Log the response
         db["logs"].insert({
             "timestamp": datetime.utcnow().isoformat(),
@@ -96,10 +92,10 @@ class ConsortiumOrchestrator:
 
             # Get responses from all models
             model_responses = await self._get_model_responses(prompt)
-            
+
             # Have arbiter synthesize responses
             synthesis = await self._synthesize_responses(original_prompt, model_responses)
-            
+
             # Store iteration context
             self.iteration_history.append({
                 "synthesis": synthesis,
@@ -128,23 +124,6 @@ class ConsortiumOrchestrator:
             }
         }
 
-    def _calculate_confidence_from_logprobs(self, logprobs) -> float:
-        """Calculate confidence score from token log probabilities."""
-        if not logprobs:
-            return 0.5  # default confidence if no logprobs available
-
-        # Convert log probabilities to raw probabilities
-        probs = [2**logprob for logprob in logprobs]
-
-        # Calculate average probability
-        avg_prob = sum(probs) / len(probs)
-
-        # Convert to confidence score between 0 and 1
-        # Using sigmoid-like scaling to emphasize mid-range differences
-        confidence = 1 / (1 + pow(2.71828, -10 * (avg_prob - 0.5)))
-
-        return min(1.0, max(0.0, confidence))
-
     async def _get_model_responses(self, prompt: str) -> List[Dict[str, Any]]:
         """Get responses from all models in parallel."""
         logger.debug("Starting to get model responses")
@@ -154,11 +133,12 @@ class ConsortiumOrchestrator:
             from openai import AsyncOpenAI
 
             logger.debug("Checking API keys...")
+            if "ANTHROPIC_API_KEY" not in os.environ:
+                raise ValueError("ANTHROPIC_API_KEY not found in environment")
             if "OPENAI_API_KEY" not in os.environ:
                 raise ValueError("OPENAI_API_KEY not found in environment")
-            if "GOOGLE_API_KEY" not in os.environ:
-                raise ValueError("GOOGLE_API_KEY not found in environment")
 
+            anthropic_client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
             openai_client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
             logger.debug("API clients initialized successfully")
 
@@ -171,29 +151,15 @@ class ConsortiumOrchestrator:
                             {"role": "system", "content": self.system_prompt},
                             {"role": "user", "content": prompt}
                         ],
-                        temperature=0.7,
-                        logprobs=True,
-                        top_logprobs=1
+                        temperature=0.7
                     )
                     text = response.choices[0].message.content
-
-                    # Extract logprobs from the response with proper error handling
-                    logprobs = []
-                    for choice in response.choices:
-                        if hasattr(choice, 'logprobs'):
-                            if hasattr(choice.logprobs, 'content'):  # Updated attribute path
-                                for token in choice.logprobs.content:
-                                    if hasattr(token, 'logprob'):
-                                        logprobs.append(token.logprob)
-
-                    confidence = self._calculate_confidence_from_logprobs(logprobs)
-                    logger.debug(f"OpenAI confidence calculated: {confidence}")
+                    confidence = self._extract_confidence(text)
 
                     result = {
                         "model": model,
                         "response": text,
-                        "confidence": confidence,
-                        "logprobs": logprobs
+                        "confidence": confidence
                     }
                     log_response(result, model)
                     return result
@@ -201,45 +167,39 @@ class ConsortiumOrchestrator:
                     logger.error(f"Error getting OpenAI response: {e}")
                     return {"model": model, "error": str(e)}
 
-            async def get_gemini_response(model: str, prompt: str) -> Dict[str, Any]:
+            async def get_anthropic_response(model: str, prompt: str) -> Dict[str, Any]:
                 try:
-                    logger.debug(f"Sending request to Gemini model: {model}")
+                    logger.debug(f"Sending request to Anthropic model: {model}")
+                    # Ensure model name is in correct format for Claude models
+                    if not any(prefix in model for prefix in ["claude-3-5-"]):
+                        logger.error(f"Invalid model name format: {model}")
+                        return {"model": model, "error": "Invalid model name format"}
 
-                    # Prepare the prompt with our system prompt format
-                    formatted_prompt = f"{self.system_prompt}\n\nUser Query: {prompt}"
-
-                    # Configure the model without logprobs since it's not supported
-                    gemini_model = genai.GenerativeModel(model)
-                    response = await asyncio.to_thread(
-                        gemini_model.generate_content,
-                        formatted_prompt,
-                        generation_config=genai.types.GenerationConfig(
-                            temperature=0.7,
-                            candidate_count=1
-                        )
+                    response = await anthropic_client.messages.create(
+                        model=model,
+                        max_tokens=1024,
+                        temperature=0.7,
+                        system=self.system_prompt,
+                        messages=[{"role": "user", "content": prompt}]
                     )
 
-                    if not response.text:
-                        logger.error("Empty response from Gemini API")
+                    if not response.content:
+                        logger.error("Empty response from Anthropic API")
                         return {"model": model, "error": "Empty response from API"}
 
-                    text = response.text
-
-                    # Extract confidence from response text pattern since logprobs aren't available
+                    text = response.content[0].text
                     confidence = self._extract_confidence(text)
-                    logger.debug(f"Gemini confidence calculated from response: {confidence}")
 
                     result = {
                         "model": model,
                         "response": text,
-                        "confidence": confidence,
-                        "logprobs": []  # Empty logprobs for Gemini
+                        "confidence": confidence
                     }
                     logger.debug(f"Successful response from {model}")
                     log_response(result, model)
                     return result
                 except Exception as e:
-                    error_msg = f"Error getting Gemini response for {model}: {str(e)}"
+                    error_msg = f"Error getting Anthropic response for {model}: {str(e)}"
                     logger.error(error_msg)
                     return {"model": model, "error": error_msg}
 
@@ -247,10 +207,8 @@ class ConsortiumOrchestrator:
                 logger.debug(f"Processing request for model: {model}")
                 if "gpt-4" in model:  # Handle any GPT-4 variant
                     return await get_openai_response(model, prompt)
-                elif "gemini" in model:  # Handle Gemini models
-                    return await get_gemini_response(model, prompt)
                 else:
-                    return {"model": model, "error": f"Unsupported model: {model}"}
+                    return await get_anthropic_response(model, prompt)
 
             tasks = [get_model_response(model) for model in self.models]
             return await asyncio.gather(*tasks)
@@ -265,52 +223,24 @@ class ConsortiumOrchestrator:
             from anthropic import AsyncAnthropic
             client = AsyncAnthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
-            # Calculate weighted responses based on logprob-derived confidence
-            valid_responses = [r for r in responses if "error" not in r]
-
-            # Handle case when there are no valid responses
-            if not valid_responses:
-                logger.warning("No valid responses to synthesize")
-                return {
-                    "synthesis": "Unable to synthesize responses due to errors",
-                    "confidence": 0,
-                    "analysis": "All models returned errors",
-                    "dissent": "",
-                    "needs_iteration": False,
-                    "refinement_areas": []
-                }
-
-            total_confidence = sum(r["confidence"] for r in valid_responses)
-
-            # Handle case when total confidence is zero
-            if total_confidence == 0:
-                logger.warning("Total confidence is zero, using equal weights")
-                weights = [1.0 / len(valid_responses)] * len(valid_responses)
-            else:
-                weights = [r["confidence"]/total_confidence for r in valid_responses]
-
-            logger.debug(f"Calculated weights: {weights}")
-
-            # Format responses for the arbiter with confidence scores
+            # Format responses for the arbiter
             formatted_responses = "\n\n".join([
-                f"Model: {r['model']}\nResponse: {r.get('response', 'Error: ' + r.get('error', ''))}\nConfidence: {r.get('confidence', 0)}"
+                f"Model: {r['model']}\nResponse: {r.get('response', 'Error: ' + r.get('error', ''))}"
                 for r in responses
             ])
 
             arbiter_prompt = f"""You are an expert judge tasked with analyzing and synthesizing multiple AI responses.
-Please review the following responses and provide a synthesized answer. Each response includes a confidence score based on the model's token probabilities:
+Please review the following responses and provide a synthesized answer:
 
 Original Prompt: {original_prompt}
 
 Model Responses:
 {formatted_responses}
 
-Consider the confidence scores when synthesizing the response. Higher confidence responses should be weighted more heavily.
-
 Analyze these responses and provide:
-1. A synthesized answer that combines the best insights, weighted by confidence scores
+1. A synthesized answer that combines the best insights
 2. Your confidence in this synthesis (0-1)
-3. An analysis of the responses and their relative reliability
+3. An analysis of the responses
 4. Any notable dissenting views
 5. Whether further iteration is needed
 
@@ -322,7 +252,7 @@ Format your response using these XML tags:
 <needs_iteration>true/false</needs_iteration>
 <refinement_areas>[Areas needing more exploration]</refinement_areas>"""
 
-            # Use the specified arbiter model
+            # Use the specified arbiter model (Claude-3-haiku-20240307 by default)
             arbiter_model = self.arbiter or "claude-3-haiku-20240307"
             logger.debug(f"Using arbiter model: {arbiter_model}")
 
@@ -336,21 +266,6 @@ Format your response using these XML tags:
 
             text = response.content[0].text
             result = self._parse_arbiter_response(text)
-
-            # Adjust final confidence based on both arbiter confidence and weighted model confidences
-            arbiter_weight = 0.7  # Give 70% weight to arbiter's confidence
-            model_weight = 0.3    # Give 30% weight to weighted model confidences
-
-            # Calculate weighted model confidence
-            weighted_model_confidence = sum(w * r["confidence"] for w, r in zip(weights, valid_responses))
-
-            # Combine arbiter and model confidences
-            result["confidence"] = (
-                arbiter_weight * result["confidence"] +
-                model_weight * weighted_model_confidence
-            )
-
-            logger.debug(f"Final synthesis confidence: {result['confidence']}")
             log_response({"response": text, "confidence": result["confidence"]}, arbiter_model)
             return result
 
