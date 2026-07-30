@@ -275,6 +275,15 @@ main > .neo-alert {
     line-height: 1.35;
 }
 
+.configuration-item small {
+    display: block;
+    margin-top: 0.45rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    line-height: 1.4;
+}
+
 .configuration-label {
     display: block;
     color: var(--muted);
@@ -303,6 +312,11 @@ main > .neo-alert {
 
 .neo-badge--yellow {
     background: var(--yellow);
+    color: var(--ink);
+}
+
+.neo-badge--teal {
+    background: var(--teal);
     color: var(--ink);
 }
 
@@ -353,6 +367,15 @@ textarea.form-control:focus {
     color: var(--muted);
     font-size: 0.75rem;
     line-height: 1.5;
+}
+
+.request-status {
+    min-height: 1.5rem;
+    margin: 1rem 0 0;
+    color: var(--purple);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
 }
 
 .neo-button {
@@ -424,6 +447,10 @@ textarea.form-control:focus {
     font-weight: 600;
 }
 
+.neo-alert p {
+    margin: 0 0 0.8rem;
+}
+
 .results-section {
     padding-top: 0.5rem;
 }
@@ -469,7 +496,10 @@ textarea.form-control:focus {
 }
 
 .progress {
+    display: block;
+    width: 100%;
     height: 1.25rem;
+    appearance: none;
     overflow: hidden;
     border: 2px solid var(--ink);
     border-radius: 0;
@@ -477,9 +507,25 @@ textarea.form-control:focus {
     box-shadow: var(--shadow-sm);
 }
 
-.progress-bar {
+.progress::-webkit-progress-bar {
+    background: var(--paper);
+}
+
+.progress::-webkit-progress-value {
     background: var(--purple);
     transition: width 300ms ease;
+}
+
+.progress::-moz-progress-bar {
+    background: var(--purple);
+    transition: width 300ms ease;
+}
+
+.metric-note {
+    margin: 0.75rem 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
 }
 
 .copy-btn {
@@ -524,10 +570,57 @@ textarea.form-control:focus {
     background: var(--pale-yellow);
 }
 
+.response-list {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.response-list li + li {
+    margin-top: 0.45rem;
+}
+
 .response-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
+}
+
+.response-grid--single {
+    grid-template-columns: 1fr;
+}
+
+.run-facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.run-fact {
+    min-width: 0;
+    padding: 0.75rem;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    box-shadow: var(--shadow-sm);
+    font-family: var(--font-mono);
+}
+
+.run-fact span,
+.run-fact strong {
+    display: block;
+}
+
+.run-fact span {
+    color: var(--muted);
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.run-fact strong {
+    margin-top: 0.3rem;
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
 }
 
 .model-results {
@@ -628,6 +721,23 @@ textarea.form-control:focus {
     font-size: 0.72rem;
 }
 
+.model-confidence--error {
+    background: var(--red);
+    color: var(--ink);
+}
+
+.model-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
 .model-response-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -639,6 +749,10 @@ textarea.form-control:focus {
     padding: 0.9rem;
     border: 2px solid var(--ink);
     background: var(--paper);
+}
+
+.model-response-block--wide {
+    grid-column: 1 / -1;
 }
 
 .model-response-block h4 {
@@ -742,7 +856,8 @@ textarea.form-control:focus {
 
     .configuration-grid,
     .response-grid,
-    .model-response-grid {
+    .model-response-grid,
+    .run-facts {
         grid-template-columns: 1fr;
     }
 
@@ -764,6 +879,21 @@ textarea.form-control:focus {
     .footer-content {
         gap: 0.65rem;
         text-align: left;
+    }
+}
+
+@media (forced-colors: active) {
+    .neo-panel,
+    .neo-button,
+    .neo-badge,
+    .status-chip,
+    .utility-label,
+    .configuration-item,
+    .confidence-block,
+    .response-section,
+    .run-fact,
+    .neo-accordion .accordion-item {
+        box-shadow: none;
     }
 }
 

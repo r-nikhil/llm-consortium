@@ -1,123 +1,201 @@
+from __future__ import annotations
+
 import logging
 import os
-from flask import Flask, render_template, request, jsonify
-from llm_consortium import ConsortiumOrchestrator
-import asyncio
+from typing import Any
 
-# Configure logging
-logging.basicConfig(level=logging.DEBUG,
-                   format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+from flask import Flask, jsonify, render_template, request
+from werkzeug.exceptions import RequestEntityTooLarge
+
+from llm_consortium import (
+    DEFAULT_JUDGE_MODEL,
+    DEFAULT_MODELS,
+    ConsortiumConfigurationError,
+    ConsortiumOrchestrator,
+    ConsortiumProviderError,
+)
+
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+for noisy_logger in ("openai", "httpx", "httpcore"):
+    logging.getLogger(noisy_logger).setLevel(logging.WARNING)
+
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
 
-# Verify API key is available
-if not os.environ.get("ANTHROPIC_API_KEY"):
-    logger.error("ANTHROPIC_API_KEY not found in environment variables")
-    raise RuntimeError("ANTHROPIC_API_KEY is required to run this application")
+MAX_PROMPT_CHARS = 6_000
 
-# Configure models for response generation
-DEFAULT_MODELS = [
-    "gpt-4o",  # OpenAI's latest model
-    "claude-3-5-sonnet-latest"  # Anthropic's latest Sonnet model
-]
 
-JUDGE_MODEL = "claude-3-5-haiku-latest"  # Using Haiku as judge
+def _configured_models() -> tuple[str, ...]:
+    configured = os.environ.get("CONSORTIUM_MODELS", "")
+    if not configured.strip():
+        return DEFAULT_MODELS
+    models = tuple(model.strip() for model in configured.split(",") if model.strip())
+    return models or DEFAULT_MODELS
 
-logger.info("Configured models:")
-for model in DEFAULT_MODELS:
-    logger.info(f"- Response model: {model}")
-logger.info(f"Judge model: {JUDGE_MODEL}")
 
-# Verify environment variables
-if not os.environ.get("OPENAI_API_KEY"):
-    logger.error("OPENAI_API_KEY not found in environment variables")
-    raise RuntimeError("OPENAI_API_KEY is required to run this application")
+def _configured_judge() -> str:
+    return os.environ.get("CONSORTIUM_JUDGE_MODEL", DEFAULT_JUDGE_MODEL).strip()
 
-# Custom system prompt for our use case
-SYSTEM_PROMPT = """Please follow these steps when formulating your response:
 
-1. Begin by carefully considering the specific instructions provided.
-
-2. Write your thought process inside <thought_process> tags. In this section:
-   - List key aspects that are relevant to the query
-   - Identify potential challenges or limitations
-   - Consider how the response instructions affect your approach
-   - Explore different angles, consider potential challenges, and explain your logic step-by-step
-
-3. After your thought process, provide your confidence level on a scale from 0 to 1, where 0 represents no confidence and 1 represents absolute certainty. Use <confidence> tags for this.
-
-4. Finally, present your answer within <answer> tags.
-
-Your response should follow this structure:
-
-<thought_process>
-[Your detailed thought process, exploring various aspects of the problem]
-</thought_process>
-
-<answer>
-[Your final, well-considered answer to the query]
-</answer>
-
-<confidence>
-[Your confidence level from 0 to 1]
-</confidence>
-
-Remember to be thorough in your reasoning, clear in your explanations, and precise in your confidence assessment. Your contribution is valuable to the consortium's collaborative problem-solving efforts."""
-
-@app.route('/')
-def index():
-    """Render the main page."""
-    return render_template('index.html')
-
-@app.route('/process', methods=['POST'])
-async def process_prompt():
-    """Process the prompt using the consortium."""
+def _configured_max_iterations() -> int:
     try:
-        prompt = request.json.get('prompt')
-        if not prompt:
-            return jsonify({'error': 'No prompt provided'}), 400
+        return max(1, min(3, int(os.environ.get("CONSORTIUM_MAX_ITERATIONS", "3"))))
+    except ValueError:
+        return 3
 
-        logger.info(f"Processing prompt: {prompt[:100]}...")  # Log first 100 chars of prompt
 
-        # Create orchestrator with custom settings for multi-model synthesis
-        orchestrator = ConsortiumOrchestrator(
-            models=DEFAULT_MODELS,
-            system_prompt=SYSTEM_PROMPT,
-            confidence_threshold=0.8,
-            max_iterations=3,  # Allow more iterations for better consensus
-            arbiter=JUDGE_MODEL
+def _configured_confidence_threshold() -> float:
+    try:
+        threshold = float(os.environ.get("CONSORTIUM_CONFIDENCE_THRESHOLD", "0.8"))
+    except ValueError:
+        return 0.8
+    return min(1, max(0, threshold))
+
+
+def build_orchestrator() -> ConsortiumOrchestrator:
+    """Build a request-scoped orchestrator from local environment settings."""
+    return ConsortiumOrchestrator(
+        models=_configured_models(),
+        arbiter=_configured_judge(),
+        confidence_threshold=_configured_confidence_threshold(),
+        max_iterations=_configured_max_iterations(),
+    )
+
+
+@app.after_request
+def add_security_headers(response: Any) -> Any:
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "base-uri 'none'; "
+        "connect-src 'self'; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'; "
+        "img-src 'self' data:; "
+        "script-src 'self' https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net "
+        "https://fonts.googleapis.com"
+    )
+    response.headers["Permissions-Policy"] = (
+        "camera=(), geolocation=(), microphone=(), payment=()"
+    )
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_request_too_large(_error: RequestEntityTooLarge) -> tuple[Any, int]:
+    return jsonify({"success": False, "error": "The request is too large."}), 413
+
+
+@app.get("/")
+def index() -> str:
+    """Render the local consortium interface."""
+    return render_template(
+        "index.html",
+        models=_configured_models(),
+        judge_model=_configured_judge(),
+        max_iterations=_configured_max_iterations(),
+        confidence_threshold=_configured_confidence_threshold(),
+    )
+
+
+@app.post("/process")
+async def process_prompt() -> tuple[Any, int] | Any:
+    """Run one prompt through the complete OpenAI-only consortium."""
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"success": False, "error": "A JSON prompt is required."}), 400
+
+    prompt = payload.get("prompt")
+    if not isinstance(prompt, str) or not prompt.strip():
+        return jsonify({"success": False, "error": "Enter a prompt to continue."}), 400
+
+    prompt = prompt.strip()
+    if len(prompt) > MAX_PROMPT_CHARS:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": (
+                        f"Prompts must be {MAX_PROMPT_CHARS:,} characters or less."
+                    ),
+                }
+            ),
+            413,
         )
 
-        # Run the orchestration
-        try:
-            # Create a new event loop for async operations
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            result = await orchestrator.orchestrate(prompt)
+    if not os.environ.get("OPENAI_API_KEY"):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "OPENAI_API_KEY is not configured on this local server.",
+                }
+            ),
+            503,
+        )
 
-            logger.info("Successfully processed prompt")
-            logger.debug(f"Result synthesis confidence: {result['synthesis']['confidence']}")
+    logger.info("Processing consortium prompt (%s characters)", len(prompt))
 
-            return jsonify({
-                'success': True,
-                'result': result
-            })
-        except Exception as e:
-            logger.exception("Error during orchestration")
-            return jsonify({
-                'success': False,
-                'error': f"Orchestration error: {str(e)}"
-            }), 500
-        finally:
-            loop.close()
+    try:
+        result = await build_orchestrator().orchestrate(prompt)
+    except ConsortiumConfigurationError:
+        logger.warning("The consortium is not configured")
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The local consortium is not configured correctly.",
+                }
+            ),
+            503,
+        )
+    except ConsortiumProviderError:
+        logger.warning("The consortium could not produce a valid synthesis")
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": (
+                        "The model consortium could not complete this request. "
+                        "Try again."
+                    ),
+                }
+            ),
+            502,
+        )
+    except Exception:
+        logger.error("Unexpected consortium failure")
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "An unexpected local server error occurred.",
+                }
+            ),
+            500,
+        )
 
-    except Exception as e:
-        logger.exception("Error processing request")
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
+    logger.info(
+        "Consortium completed after %s iteration(s)",
+        result["metadata"]["iteration_count"],
+    )
+    return jsonify({"success": True, "result": result})
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+
+if __name__ == "__main__":
+    app.run(
+        host=os.environ.get("HOST", "127.0.0.1"),
+        port=int(os.environ.get("PORT", "5000")),
+        debug=os.environ.get("FLASK_DEBUG") == "1",
+        use_reloader=False,
+    )

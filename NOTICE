@@ -7,5 +7,5 @@ https://github.com/irthomasthomas/llm-consortium
 
 The upstream software is licensed under the Apache License, Version 2.0.
 Modifications in this repository include the Flask web interface, direct
-provider integrations, response parsing, confidence handling, and local
-response logging.
+OpenAI Responses API integration, structured output parsing, confidence
+handling, iteration control, and the responsive browser interface.

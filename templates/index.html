@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Send one prompt to multiple language models and use a judge model to synthesize the strongest response.">
+    <meta name="description" content="Ask three OpenAI models in parallel and use a separate judge call to synthesize their strongest response.">
     <meta name="theme-color" content="#f7f7f7">
     <title>LLM Consortium</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Roboto+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
@@ -19,20 +20,24 @@
         <div class="page-shell">
             <div class="masthead neo-panel neo-panel--hero">
                 <div class="masthead__copy">
-                    <p class="eyebrow">Multi-model reasoning experiment</p>
+                    <p class="eyebrow">OpenAI multi-model experiment</p>
                     <h1>LLM Consortium</h1>
-                    <p class="masthead__lede">Send your prompt to multiple LLMs and get the best response.</p>
+                    <p class="masthead__lede">Three models answer independently. One judge synthesizes the strongest result.</p>
                 </div>
                 <div class="brand-mark" aria-hidden="true">Σ</div>
             </div>
             <div class="hero-meta">
-                <p>Based on this <a href="https://x.com/xundecidability/status/1870678482700923325" target="_blank" rel="noopener noreferrer">tweet about model consensus</a>.</p>
+                <p>Inspired by this <a href="https://x.com/xundecidability/status/1870678482700923325" target="_blank" rel="noopener noreferrer">tweet about model consensus</a>.</p>
                 <a class="neo-button neo-button--secondary" href="https://github.com/r-nikhil/llm-consortium" target="_blank" rel="noopener noreferrer">View source ↗</a>
             </div>
         </div>
     </header>
 
-    <main id="main-content" class="page-shell">
+    <main id="main-content" class="page-shell" tabindex="-1">
+        <noscript>
+            <div class="neo-alert">JavaScript is required to run the interactive consortium.</div>
+        </noscript>
+
         <section class="neo-panel configuration-panel" aria-labelledby="configuration-heading">
             <div class="section-heading">
                 <div>
@@ -45,18 +50,20 @@
             <div class="configuration-grid">
                 <article class="configuration-item">
                     <span class="configuration-label">Judge / synthesis</span>
-                    <strong>Claude 3 Haiku</strong>
+                    <strong>{{ judge_model }}</strong>
                 </article>
                 <article class="configuration-item">
-                    <span class="configuration-label">Models queried</span>
+                    <span class="configuration-label">Three contributors</span>
                     <div class="model-badges">
-                        <span class="neo-badge neo-badge--purple">GPT-4 · OpenAI</span>
-                        <span class="neo-badge neo-badge--yellow">Claude 3 Sonnet</span>
+                        {%- for model in models %}
+                        <span class="neo-badge {{ loop.cycle('neo-badge--purple', 'neo-badge--yellow', 'neo-badge--teal') }}">{{ model }}</span>
+                        {%- endfor %}
                     </div>
                 </article>
                 <article class="configuration-item">
-                    <span class="configuration-label">Maximum iterations</span>
-                    <strong>03</strong>
+                    <span class="configuration-label">Iteration policy</span>
+                    <strong>{{ "%02d" | format(max_iterations) }} max</strong>
+                    <small>Stops at {{ (confidence_threshold * 100) | round | int }}% confidence</small>
                 </article>
             </div>
         </section>
@@ -67,55 +74,59 @@
                     <p class="eyebrow">01 / Prompt</p>
                     <h2 id="prompt-heading">Ask the consortium</h2>
                 </div>
-                <span class="utility-label">OpenAI + Anthropic</span>
+                <span class="utility-label">OpenAI only</span>
             </div>
 
-            <form id="promptForm">
+            <form id="promptForm" data-model-count="{{ models | length }}">
                 <div class="mb-4">
                     <label for="prompt" class="form-label">Enter your prompt</label>
-                    <textarea class="form-control" id="prompt" rows="5" placeholder="What should the models investigate together?" required></textarea>
+                    <textarea class="form-control" id="prompt" rows="5" maxlength="6000" placeholder="What should the models investigate together?" aria-describedby="promptNote" required></textarea>
                 </div>
                 <div class="form-actions">
                     <button type="submit" class="neo-button neo-button--primary" id="submitBtn">
-                        <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
-                        <span>Send to the consortium</span>
+                        <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+                        <span class="submit-label">Send to the consortium</span>
                     </button>
-                    <p class="form-note">API keys stay on the local Flask server and are never sent to the browser.</p>
+                    <p class="form-note" id="promptNote">Your API key stays on the local Flask server. Prompts and model responses are not persisted by this application.</p>
                 </div>
+                <p id="requestStatus" class="request-status" role="status" aria-live="polite"></p>
             </form>
         </section>
 
-        <div id="error" class="neo-alert d-none" role="alert" aria-live="assertive" tabindex="-1"></div>
+        <div id="error" class="neo-alert d-none" role="alert" aria-live="assertive" tabindex="-1">
+            <p id="errorText"></p>
+            <button class="neo-button neo-button--secondary" id="retryBtn" type="button">Try again</button>
+        </div>
 
-        <section id="results" class="results-section d-none" aria-labelledby="results-heading" aria-live="polite">
+        <section id="results" class="results-section d-none" aria-labelledby="results-heading" aria-live="polite" tabindex="-1">
             <div class="section-heading results-heading">
                 <div>
                     <p class="eyebrow">02 / Synthesis</p>
                     <h2 id="results-heading">Final response</h2>
                 </div>
-                <span class="status-chip status-chip--yellow">Consensus output</span>
+                <span class="status-chip status-chip--yellow" id="runStatus">Consensus output</span>
             </div>
 
             <div class="neo-panel result-panel">
                 <div class="confidence-block">
                     <div class="metric-heading">
-                        <h3>Confidence level</h3>
+                        <h3>Judge confidence</h3>
                         <strong id="confidenceText">0%</strong>
                     </div>
-                    <div class="progress" aria-label="Synthesis confidence">
-                        <div class="progress-bar" id="confidenceBar" role="progressbar" style="width: 0%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-                    </div>
+                    <progress class="progress" id="confidenceBar" max="100" value="0" aria-label="Judge confidence">0%</progress>
+                    <p class="metric-note">A model-generated estimate, not a calibrated probability.</p>
                 </div>
 
                 <div class="response-section">
                     <div class="metric-heading">
                         <h3>Synthesized response</h3>
-                        <button class="copy-btn" id="copyBtn" type="button" aria-label="Copy synthesized response">Copy</button>
+                        <button class="copy-btn" id="copyBtn" type="button" aria-describedby="copyStatus">Copy</button>
                     </div>
+                    <span class="visually-hidden" id="copyStatus" aria-live="polite"></span>
                     <div id="synthesisText" class="response-copy response-copy--primary"></div>
                 </div>
 
-                <div class="response-grid">
+                <div class="response-grid" id="synthesisDetails">
                     <div class="response-section">
                         <h3>Analysis</h3>
                         <div id="analysisText" class="response-copy"></div>
@@ -125,13 +136,32 @@
                         <div id="dissentText" class="response-copy response-copy--yellow"></div>
                     </div>
                 </div>
+
+                <div class="run-facts" role="group" aria-label="Run details">
+                    <div class="run-fact">
+                        <span>Iterations</span>
+                        <strong id="iterationCount">—</strong>
+                    </div>
+                    <div class="run-fact">
+                        <span>API calls</span>
+                        <strong id="apiCallCount">—</strong>
+                    </div>
+                    <div class="run-fact">
+                        <span>Total tokens</span>
+                        <strong id="totalTokens">—</strong>
+                    </div>
+                    <div class="run-fact">
+                        <span>Elapsed</span>
+                        <strong id="elapsedTime">—</strong>
+                    </div>
+                </div>
             </div>
 
             <div class="model-results">
                 <div class="section-heading section-heading--compact">
                     <div>
                         <p class="eyebrow">03 / Evidence</p>
-                        <h2>Model responses</h2>
+                        <h2>Contributor responses</h2>
                     </div>
                 </div>
                 <div class="accordion neo-accordion" id="modelResponses"></div>
@@ -149,160 +179,66 @@
 
             <div class="accordion neo-accordion" id="faqAccordion">
                 <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="true" aria-controls="faq1">How does the LLM Consortium work?</button>
+                    <h3 class="accordion-header" id="faq-heading-1">
+                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="true" aria-controls="faq1">What happens after I submit a prompt?</button>
                     </h3>
-                    <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">The LLM Consortium works by sending your prompt to multiple AI models (currently GPT-4 and Claude 3 Sonnet) in parallel. Each model processes your request independently, and then a judge model (Claude 3 Haiku) analyzes and synthesizes their responses to provide the best possible answer.</div>
-                    </div>
+                    <section id="faq1" class="accordion-collapse collapse show" aria-labelledby="faq-heading-1" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">The server queries {{ models | length }} OpenAI models in parallel. If at least two return valid structured answers, {{ judge_model }} compares them and creates the final synthesis.</div>
+                    </section>
                 </div>
 
                 <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2">What are the multiple iterations?</button>
+                    <h3 class="accordion-header" id="faq-heading-2">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2">Why use three different models?</button>
                     </h3>
-                    <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">If the judge model's confidence in the synthesized answer is below 0.8, the system will automatically initiate another iteration. In each iteration, the models receive refined prompts based on previous responses. This process continues until either the confidence threshold is met or the maximum of 3 iterations is reached.</div>
-                    </div>
+                    <section id="faq2" class="accordion-collapse collapse" aria-labelledby="faq-heading-2" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">Sol, Terra, and Luna represent different capability, cost, and latency roles in the GPT-5.6 family. Their answers are separate model calls, but agreement is still not independent external verification.</div>
+                    </section>
                 </div>
 
                 <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3" aria-expanded="false" aria-controls="faq3">How is the response quality ensured?</button>
+                    <h3 class="accordion-header" id="faq-heading-3">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3" aria-expanded="false" aria-controls="faq3">When does the consortium iterate?</button>
                     </h3>
-                    <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">
-                            The judge model (Claude 3 Haiku) analyzes responses based on multiple criteria:
-                            <ul>
-                                <li>Completeness and accuracy of information</li>
-                                <li>Consistency between model responses</li>
-                                <li>Presence of any dissenting views</li>
-                                <li>Areas that might need refinement</li>
-                            </ul>
-                            This analysis results in a confidence score, and the system will iterate if needed to improve the response quality.
-                        </div>
-                    </div>
+                    <section id="faq3" class="accordion-collapse collapse" aria-labelledby="faq-heading-3" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">Another round runs only when the judge asks for refinement, confidence remains below {{ (confidence_threshold * 100) | round | int }}%, and fewer than {{ max_iterations }} rounds have run. The result reports the actual stop reason and iteration count.</div>
+                    </section>
                 </div>
 
                 <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4" aria-expanded="false" aria-controls="faq4">What happens during response synthesis?</button>
+                    <h3 class="accordion-header" id="faq-heading-4">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4" aria-expanded="false" aria-controls="faq4">What if one contributor fails?</button>
                     </h3>
-                    <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">
-                            The synthesis process involves:
-                            <ul>
-                                <li>Combining the best insights from all model responses</li>
-                                <li>Identifying and resolving any contradictions</li>
-                                <li>Highlighting important dissenting views</li>
-                                <li>Providing a confidence score for the final answer</li>
-                                <li>Suggesting areas that might need further exploration</li>
-                            </ul>
-                        </div>
-                    </div>
+                    <section id="faq4" class="accordion-collapse collapse" aria-labelledby="faq-heading-4" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">The judge can continue with a two-model quorum, and the failed contributor is clearly labelled. If fewer than two contributors succeed or the judge fails, the interface returns an error instead of presenting a false consensus.</div>
+                    </section>
                 </div>
 
                 <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5">How are individual model confidence scores calculated?</button>
+                    <h3 class="accordion-header" id="faq-heading-5">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5">Are model confidence scores reliable probabilities?</button>
                     </h3>
-                    <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">
-                            Each model (GPT-4 and Claude 3 Sonnet) provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
-                            <ul>
-                                <li>The model's understanding of the prompt</li>
-                                <li>The completeness of its response</li>
-                                <li>The reliability of information provided</li>
-                                <li>Any ambiguities or uncertainties in the response</li>
-                            </ul>
-                        </div>
-                    </div>
+                    <section id="faq5" class="accordion-collapse collapse" aria-labelledby="faq-heading-5" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">No. They are self-assessed model estimates used as one signal for iteration. They are displayed for transparency and should not be treated as statistically calibrated probabilities.</div>
+                    </section>
                 </div>
 
                 <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6" aria-expanded="false" aria-controls="faq6">How is the final confidence score calculated?</button>
+                    <h3 class="accordion-header" id="faq-heading-6">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6" aria-expanded="false" aria-controls="faq6">Does the app expose chain-of-thought?</button>
                     </h3>
-                    <div id="faq6" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">
-                            The final confidence score is determined by the judge model (Claude 3 Haiku) based on multiple factors:
-                            <ul>
-                                <li>Agreement between model responses</li>
-                                <li>Completeness of the synthesized answer</li>
-                                <li>Quality of supporting evidence</li>
-                                <li>Resolution of any contradictions</li>
-                                <li>Overall coherence of the final response</li>
-                            </ul>
-                            This score represents the judge's confidence in the quality and reliability of the synthesized response.
-                        </div>
-                    </div>
+                    <section id="faq6" class="accordion-collapse collapse" aria-labelledby="faq-heading-6" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">No. Contributors return concise key points, assumptions, and uncertainties. The application does not request or display hidden chain-of-thought.</div>
+                    </section>
                 </div>
 
                 <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq8" aria-expanded="false" aria-controls="faq8">What is the system prompt for each model?</button>
+                    <h3 class="accordion-header" id="faq-heading-7">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq7" aria-expanded="false" aria-controls="faq7">Where does my API key go?</button>
                     </h3>
-                    <div id="faq8" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">
-                            Each model (GPT-4 and Claude 3 Sonnet) receives this structured prompt:
-                            <pre class="mt-3">1. Begin by carefully considering the specific instructions provided.
-
-2. Write your thought process inside &lt;thought_process&gt; tags, including:
-   - Key aspects relevant to the query
-   - Potential challenges or limitations
-   - How response instructions affect the approach
-   - Different angles and step-by-step logic
-
-3. Provide confidence level (0-1) in &lt;confidence&gt; tags
-
-4. Present final answer in &lt;answer&gt; tags
-
-This ensures consistent, well-structured responses from all models.</pre>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq9" aria-expanded="false" aria-controls="faq9">What is the judge prompt?</button>
-                    </h3>
-                    <div id="faq9" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">
-                            The judge (Claude 3 Haiku) receives this analysis prompt:
-                            <pre class="mt-3">The judge analyzes multiple AI responses and provides:
-1. A synthesized answer combining best insights
-2. Confidence in synthesis (0-1)
-3. Analysis of responses
-4. Notable dissenting views
-5. Whether further iteration is needed
-
-The response is structured with XML tags:
-&lt;synthesis&gt;[Combined response]&lt;/synthesis&gt;
-&lt;confidence&gt;[0-1 score]&lt;/confidence&gt;
-&lt;analysis&gt;[Response analysis]&lt;/analysis&gt;
-&lt;dissent&gt;[Dissenting views]&lt;/dissent&gt;
-&lt;needs_iteration&gt;true/false&lt;/needs_iteration&gt;
-&lt;refinement_areas&gt;[Areas needing exploration]&lt;/refinement_areas&gt;</pre>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="accordion-item">
-                    <h3 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq7" aria-expanded="false" aria-controls="faq7">Why might the final confidence score differ from individual model scores?</button>
-                    </h3>
-                    <div id="faq7" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                        <div class="accordion-body">
-                            The final confidence score can be higher or lower than individual model scores because:
-                            <ul>
-                                <li>Strong agreement between models can increase confidence</li>
-                                <li>Complementary insights from different models can create a more complete answer</li>
-                                <li>The judge model validates and fact-checks the combined response</li>
-                                <li>Contradictions between models might lower the final confidence</li>
-                                <li>The synthesis process may resolve uncertainties present in individual responses</li>
-                            </ul>
-                        </div>
-                    </div>
+                    <section id="faq7" class="accordion-collapse collapse" aria-labelledby="faq-heading-7" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">The key is read from the local server environment and never sent to browser JavaScript. OpenAI requests use <code>store=false</code>, and this application does not persist prompts or responses.</div>
+                    </section>
                 </div>
             </div>
         </section>
@@ -310,7 +246,7 @@ The response is structured with XML tags:
 
     <footer class="site-footer">
         <div class="page-shell footer-content">
-            <p>LLM Consortium · Multi-model synthesis experiment</p>
+            <p>LLM Consortium · OpenAI multi-model synthesis experiment</p>
             <p>Made with <span aria-hidden="true">♥</span> by <a href="https://rnikhil.com/about" target="_blank" rel="noopener noreferrer">Nikhil</a></p>
         </div>
     </footer>
