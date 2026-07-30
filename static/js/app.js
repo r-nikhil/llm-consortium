@@ -1,5 +1,6 @@
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('promptForm');
+    const promptInput = document.getElementById('prompt');
     const submitBtn = document.getElementById('submitBtn');
     const spinner = submitBtn.querySelector('.spinner-border');
     const resultsDiv = document.getElementById('results');
@@ -11,16 +12,47 @@ document.addEventListener('DOMContentLoaded', function() {
     const analysisText = document.getElementById('analysisText');
     const dissentSection = document.getElementById('dissentSection');
     const dissentText = document.getElementById('dissentText');
+    const copyBtn = document.getElementById('copyBtn');
 
-    form.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        
-        // Reset UI state
+    const clampConfidence = (value) => {
+        const confidence = Number(value);
+        if (!Number.isFinite(confidence)) {
+            return 0;
+        }
+        return Math.min(1, Math.max(0, confidence));
+    };
+
+    const createElement = (tagName, className, text) => {
+        const element = document.createElement(tagName);
+        if (className) {
+            element.className = className;
+        }
+        if (text !== undefined) {
+            element.textContent = text;
+        }
+        return element;
+    };
+
+    const setLoading = (isLoading) => {
+        submitBtn.disabled = isLoading;
+        submitBtn.setAttribute('aria-busy', String(isLoading));
+        form.setAttribute('aria-busy', String(isLoading));
+        spinner.classList.toggle('d-none', !isLoading);
+    };
+
+    const showError = (message) => {
+        errorDiv.textContent = message;
+        errorDiv.classList.remove('d-none');
+        errorDiv.focus({preventScroll: true});
+    };
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
         resultsDiv.classList.add('d-none');
         errorDiv.classList.add('d-none');
-        submitBtn.disabled = true;
-        spinner.classList.remove('d-none');
-        
+        setLoading(true);
+
         try {
             const response = await fetch('/process', {
                 method: 'POST',
@@ -28,114 +60,135 @@ document.addEventListener('DOMContentLoaded', function() {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    prompt: document.getElementById('prompt').value
-                })
+                    prompt: promptInput.value,
+                }),
             });
-            
-            const data = await response.json();
-            
-            if (!data.success) {
-                throw new Error(data.error || 'An error occurred while processing your request');
+
+            const responseText = await response.text();
+            let data;
+
+            try {
+                data = JSON.parse(responseText);
+            } catch {
+                throw new Error(`The server returned an unreadable response (${response.status}).`);
             }
-            
-            // Display results
-            displayResults(data.result);
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || `The request failed (${response.status}).`);
+            }
+
+            displayResults(data.result || {});
             resultsDiv.classList.remove('d-none');
-            
+            resultsDiv.setAttribute('tabindex', '-1');
+            resultsDiv.focus({preventScroll: true});
         } catch (error) {
-            errorDiv.textContent = error.message;
-            errorDiv.classList.remove('d-none');
+            const message = error instanceof Error ? error.message : 'An unexpected error occurred.';
+            showError(message);
         } finally {
-            submitBtn.disabled = false;
-            spinner.classList.add('d-none');
+            setLoading(false);
         }
     });
 
-    window.copySynthesis = async function() {
-        const text = document.getElementById('synthesisText').textContent;
+    copyBtn.addEventListener('click', async () => {
+        const originalLabel = 'Copy';
+
         try {
-            await navigator.clipboard.writeText(text);
-            const btn = document.querySelector('.copy-btn');
-            btn.innerHTML = '<i class="fas fa-check"></i>';
-            setTimeout(() => {
-                btn.innerHTML = '<i class="fas fa-copy"></i>';
+            await navigator.clipboard.writeText(synthesisText.textContent || '');
+            copyBtn.textContent = 'Copied';
+            copyBtn.setAttribute('aria-label', 'Synthesized response copied');
+            window.setTimeout(() => {
+                copyBtn.textContent = originalLabel;
+                copyBtn.setAttribute('aria-label', 'Copy synthesized response');
             }, 2000);
-        } catch (err) {
-            console.error('Failed to copy text:', err);
+        } catch {
+            copyBtn.textContent = 'Failed';
+            copyBtn.setAttribute('aria-label', 'Could not copy synthesized response');
+            window.setTimeout(() => {
+                copyBtn.textContent = originalLabel;
+                copyBtn.setAttribute('aria-label', 'Copy synthesized response');
+            }, 2000);
         }
-    };
+    });
+
+    function createModelResponse(response, index) {
+        const confidence = clampConfidence(response.confidence);
+        const responseText = String(response.response || response.error || 'No response');
+        const modelName = String(response.model || 'Unknown model');
+        const thoughtProcessMatch = /<thought_process>([\s\S]*?)<\/thought_process>/i.exec(responseText);
+        const answerMatch = /<answer>([\s\S]*?)<\/answer>/i.exec(responseText);
+        const thoughtProcess = thoughtProcessMatch ? thoughtProcessMatch[1].trim() : 'No thought process provided.';
+        const answer = answerMatch ? answerMatch[1].trim() : responseText;
+
+        const item = createElement('div', 'accordion-item');
+        const header = createElement('h3', 'accordion-header');
+        header.id = `model-heading-${index}`;
+
+        const button = createElement('button', `accordion-button${index === 0 ? '' : ' collapsed'}`);
+        button.type = 'button';
+        button.setAttribute('data-bs-toggle', 'collapse');
+        button.setAttribute('data-bs-target', `#model-${index}`);
+        button.setAttribute('aria-expanded', String(index === 0));
+        button.setAttribute('aria-controls', `model-${index}`);
+
+        const trigger = createElement('span', 'model-trigger');
+        const name = createElement('span', 'model-name', modelName);
+        const badge = createElement('span', 'model-confidence', `Confidence ${(confidence * 100).toFixed(1)}%`);
+        trigger.append(name, badge);
+        button.append(trigger);
+        header.append(button);
+
+        const collapse = createElement('div', `accordion-collapse collapse${index === 0 ? ' show' : ''}`);
+        collapse.id = `model-${index}`;
+        collapse.setAttribute('aria-labelledby', header.id);
+        collapse.setAttribute('data-bs-parent', '#modelResponses');
+
+        const body = createElement('div', 'accordion-body');
+        const responseGrid = createElement('div', 'model-response-grid');
+
+        const thoughtBlock = createElement('section', 'model-response-block');
+        const thoughtHeading = createElement('h4', '', 'Thought process');
+        const thoughtCopy = createElement('div', 'response-copy', thoughtProcess);
+        thoughtBlock.append(thoughtHeading, thoughtCopy);
+
+        const answerBlock = createElement('section', 'model-response-block');
+        const answerHeading = createElement('h4', '', 'Answer');
+        const answerCopy = createElement('div', 'response-copy', answer);
+        answerBlock.append(answerHeading, answerCopy);
+
+        responseGrid.append(thoughtBlock, answerBlock);
+        body.append(responseGrid);
+        collapse.append(body);
+        item.append(header, collapse);
+
+        return item;
+    }
 
     function displayResults(result) {
-        // Clear previous responses
-        modelResponsesDiv.innerHTML = '';
-        
-        // Display individual model responses as accordion items
-        result.model_responses.forEach((response, index) => {
-            const confidence = response.confidence || 0;
-            const responseText = response.response || response.error || 'No response';
-            
-            // Extract thought process and answer using regex
-            const thoughtProcessMatch = /<thought_process>([\s\S]*?)<\/thought_process>/i.exec(responseText);
-            const answerMatch = /<answer>([\s\S]*?)<\/answer>/i.exec(responseText);
-            
-            const thoughtProcess = thoughtProcessMatch ? thoughtProcessMatch[1].trim() : 'No thought process provided';
-            const answer = answerMatch ? answerMatch[1].trim() : responseText;
-            
-            const responseHtml = `
-                <div class="accordion-item">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button ${index === 0 ? '' : 'collapsed'}" type="button" 
-                                data-bs-toggle="collapse" data-bs-target="#model-${index}"
-                                aria-expanded="${index === 0 ? 'true' : 'false'}" aria-controls="model-${index}">
-                            <div class="d-flex align-items-center w-100">
-                                <strong class="me-auto">${response.model}</strong>
-                                <span class="badge bg-primary ms-2">Confidence: ${(confidence * 100).toFixed(1)}%</span>
-                            </div>
-                        </button>
-                    </h2>
-                    <div id="model-${index}" class="accordion-collapse collapse ${index === 0 ? 'show' : ''}"
-                         data-bs-parent="#modelResponses">
-                        <div class="accordion-body">
-                            <div class="mb-4">
-                                <h5 class="text-primary">Thought Process</h5>
-                                <div class="border-start border-primary ps-3">
-                                    <p class="mb-0">${thoughtProcess}</p>
-                                </div>
-                            </div>
-                            <div>
-                                <h5 class="text-success">Final Response</h5>
-                                <div class="border-start border-success ps-3">
-                                    <p class="mb-0">${answer}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-            modelResponsesDiv.insertAdjacentHTML('beforeend', responseHtml);
+        modelResponsesDiv.replaceChildren();
+
+        const responses = Array.isArray(result.model_responses) ? result.model_responses : [];
+        responses.forEach((response, index) => {
+            modelResponsesDiv.append(createModelResponse(response || {}, index));
         });
 
-        // Function to escape HTML and preserve formatting
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+        if (responses.length === 0) {
+            const emptyState = createElement('div', 'neo-alert', 'No individual model responses were returned.');
+            modelResponsesDiv.append(emptyState);
         }
 
-        // Display synthesis results
-        const synthesis = result.synthesis;
-        const confidencePercentage = (synthesis.confidence * 100).toFixed(1);
-        
+        const synthesis = result.synthesis && typeof result.synthesis === 'object' ? result.synthesis : {};
+        const finalConfidence = clampConfidence(synthesis.confidence);
+        const confidencePercentage = finalConfidence * 100;
+
         confidenceBar.style.width = `${confidencePercentage}%`;
-        confidenceText.textContent = `${confidencePercentage}%`;
-        synthesisText.innerHTML = escapeHtml(synthesis.synthesis);
-        analysisText.innerHTML = escapeHtml(synthesis.analysis);
-        
-        if (synthesis.dissent) {
-            dissentText.innerHTML = escapeHtml(synthesis.dissent);
-            dissentSection.classList.remove('d-none');
-        } else {
-            dissentSection.classList.add('d-none');
-        }
+        confidenceBar.setAttribute('aria-valuenow', String(Math.round(confidencePercentage)));
+        confidenceText.textContent = `${confidencePercentage.toFixed(1)}%`;
+
+        synthesisText.textContent = synthesis.synthesis || 'No synthesis was returned.';
+        analysisText.textContent = synthesis.analysis || 'No analysis was returned.';
+
+        const dissent = String(synthesis.dissent || '').trim();
+        dissentText.textContent = dissent;
+        dissentSection.classList.toggle('d-none', !dissent);
     }
 });

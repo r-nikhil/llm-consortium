@@ -1,229 +1,251 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Send one prompt to multiple language models and use a judge model to synthesize the strongest response.">
+    <meta name="theme-color" content="#f7f7f7">
     <title>LLM Consortium</title>
-    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Roboto+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg bg-dark">
-        <div class="container">
-            <span class="navbar-brand">LLM Consortium</span>
-            <small class="text-muted d-block">Send your prompt to multiple LLMs and get the best response. Based on this <a href="https://x.com/xundecidability/status/1870678482700923325">tweet</a></small>
-        </div>
-    </nav>
+    <a class="skip-link" href="#main-content">Skip to content</a>
 
-    <div class="container mt-4">
-        <!-- Configuration Display -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card bg-dark-subtle">
-                    <div class="card-body">
-                        <h5 class="card-title">Current Configuration</h5>
-                        <div class="mb-2">
-                            <strong>Judge/Synthesis Model:</strong>
-                            <span class="badge bg-info ms-2">Claude 3 Haiku</span>
-                        </div>
-                        <div>
-                            <strong>Models Being Queried:</strong>
-                            <div class="mt-1">
-                                <span class="badge bg-primary me-2">GPT-4 (OpenAI)</span>
-                                <span class="badge bg-success">Claude 3 Sonnet</span>
-                            </div>
-                        </div>
-                        <div class="mt-2">
-                            <strong>Max Iterations:</strong>
-                            <span class="badge bg-warning ms-2">3</span>
-                        </div>
-                    </div>
+    <header class="site-header">
+        <div class="page-shell">
+            <div class="masthead neo-panel neo-panel--hero">
+                <div class="masthead__copy">
+                    <p class="eyebrow">Multi-model reasoning experiment</p>
+                    <h1>LLM Consortium</h1>
+                    <p class="masthead__lede">Send your prompt to multiple LLMs and get the best response.</p>
                 </div>
+                <div class="brand-mark" aria-hidden="true">Σ</div>
+            </div>
+            <div class="hero-meta">
+                <p>Based on this <a href="https://x.com/xundecidability/status/1870678482700923325" target="_blank" rel="noopener noreferrer">tweet about model consensus</a>.</p>
+                <a class="neo-button neo-button--secondary" href="https://github.com/r-nikhil/llm-consortium" target="_blank" rel="noopener noreferrer">View source ↗</a>
             </div>
         </div>
+    </header>
 
-        <!-- Prompt Form -->
-        <div class="row">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-body">
-                        <form id="promptForm">
-                            <div class="mb-3">
-                                <label for="prompt" class="form-label">Enter your prompt</label>
-                                <textarea class="form-control" id="prompt" rows="3" required></textarea>
-                            </div>
-                            <button type="submit" class="btn btn-primary" id="submitBtn">
-                                <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
-                                Send to the Consortium
-                            </button>
-                        </form>
+    <main id="main-content" class="page-shell">
+        <section class="neo-panel configuration-panel" aria-labelledby="configuration-heading">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">System map</p>
+                    <h2 id="configuration-heading">Current configuration</h2>
+                </div>
+                <span class="status-chip">Run locally</span>
+            </div>
+
+            <div class="configuration-grid">
+                <article class="configuration-item">
+                    <span class="configuration-label">Judge / synthesis</span>
+                    <strong>Claude 3 Haiku</strong>
+                </article>
+                <article class="configuration-item">
+                    <span class="configuration-label">Models queried</span>
+                    <div class="model-badges">
+                        <span class="neo-badge neo-badge--purple">GPT-4 · OpenAI</span>
+                        <span class="neo-badge neo-badge--yellow">Claude 3 Sonnet</span>
+                    </div>
+                </article>
+                <article class="configuration-item">
+                    <span class="configuration-label">Maximum iterations</span>
+                    <strong>03</strong>
+                </article>
+            </div>
+        </section>
+
+        <section class="neo-panel prompt-panel" aria-labelledby="prompt-heading">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">01 / Prompt</p>
+                    <h2 id="prompt-heading">Ask the consortium</h2>
+                </div>
+                <span class="utility-label">OpenAI + Anthropic</span>
+            </div>
+
+            <form id="promptForm">
+                <div class="mb-4">
+                    <label for="prompt" class="form-label">Enter your prompt</label>
+                    <textarea class="form-control" id="prompt" rows="5" placeholder="What should the models investigate together?" required></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="neo-button neo-button--primary" id="submitBtn">
+                        <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                        <span>Send to the consortium</span>
+                    </button>
+                    <p class="form-note">API keys stay on the local Flask server and are never sent to the browser.</p>
+                </div>
+            </form>
+        </section>
+
+        <div id="error" class="neo-alert d-none" role="alert" aria-live="assertive" tabindex="-1"></div>
+
+        <section id="results" class="results-section d-none" aria-labelledby="results-heading" aria-live="polite">
+            <div class="section-heading results-heading">
+                <div>
+                    <p class="eyebrow">02 / Synthesis</p>
+                    <h2 id="results-heading">Final response</h2>
+                </div>
+                <span class="status-chip status-chip--yellow">Consensus output</span>
+            </div>
+
+            <div class="neo-panel result-panel">
+                <div class="confidence-block">
+                    <div class="metric-heading">
+                        <h3>Confidence level</h3>
+                        <strong id="confidenceText">0%</strong>
+                    </div>
+                    <div class="progress" aria-label="Synthesis confidence">
+                        <div class="progress-bar" id="confidenceBar" role="progressbar" style="width: 0%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+                    </div>
+                </div>
+
+                <div class="response-section">
+                    <div class="metric-heading">
+                        <h3>Synthesized response</h3>
+                        <button class="copy-btn" id="copyBtn" type="button" aria-label="Copy synthesized response">Copy</button>
+                    </div>
+                    <div id="synthesisText" class="response-copy response-copy--primary"></div>
+                </div>
+
+                <div class="response-grid">
+                    <div class="response-section">
+                        <h3>Analysis</h3>
+                        <div id="analysisText" class="response-copy"></div>
+                    </div>
+                    <div id="dissentSection" class="response-section d-none">
+                        <h3>Dissenting views</h3>
+                        <div id="dissentText" class="response-copy response-copy--yellow"></div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div id="results" class="mt-4 d-none">
-            <div class="mt-4">
-                <h3>Final response</h3>
-                <div class="card">
-                    <div class="card-body">
-                        <div class="mb-3">
-                            <h4>Confidence Level</h4>
-                            <div class="progress">
-                                <div class="progress-bar" id="confidenceBar" role="progressbar" style="width: 0%"></div>
-                            </div>
-                            <small class="text-muted" id="confidenceText">0%</small>
+            <div class="model-results">
+                <div class="section-heading section-heading--compact">
+                    <div>
+                        <p class="eyebrow">03 / Evidence</p>
+                        <h2>Model responses</h2>
+                    </div>
+                </div>
+                <div class="accordion neo-accordion" id="modelResponses"></div>
+            </div>
+        </section>
+
+        <section class="neo-panel faq-panel" aria-labelledby="faq-heading">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Documentation</p>
+                    <h2 id="faq-heading">Frequently asked questions</h2>
+                </div>
+                <span class="utility-label">How it works</span>
+            </div>
+
+            <div class="accordion neo-accordion" id="faqAccordion">
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="true" aria-controls="faq1">How does the LLM Consortium work?</button>
+                    </h3>
+                    <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">The LLM Consortium works by sending your prompt to multiple AI models (currently GPT-4 and Claude 3 Sonnet) in parallel. Each model processes your request independently, and then a judge model (Claude 3 Haiku) analyzes and synthesizes their responses to provide the best possible answer.</div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2">What are the multiple iterations?</button>
+                    </h3>
+                    <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">If the judge model's confidence in the synthesized answer is below 0.8, the system will automatically initiate another iteration. In each iteration, the models receive refined prompts based on previous responses. This process continues until either the confidence threshold is met or the maximum of 3 iterations is reached.</div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3" aria-expanded="false" aria-controls="faq3">How is the response quality ensured?</button>
+                    </h3>
+                    <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            The judge model (Claude 3 Haiku) analyzes responses based on multiple criteria:
+                            <ul>
+                                <li>Completeness and accuracy of information</li>
+                                <li>Consistency between model responses</li>
+                                <li>Presence of any dissenting views</li>
+                                <li>Areas that might need refinement</li>
+                            </ul>
+                            This analysis results in a confidence score, and the system will iterate if needed to improve the response quality.
                         </div>
-                        <div class="mb-3">
-                            <h4>Synthesized Response</h4>
-                            <div class="synthesis-container">
-                                <div id="synthesisText" class="synthesis-box"></div>
-                                <button class="copy-btn" onclick="copySynthesis()">
-                                    <i class="fas fa-copy"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <h4>Analysis</h4>
-                            <div id="analysisText"></div>
-                        </div>
-                        <div id="dissentSection" class="mb-3 d-none">
-                            <h4>Dissenting Views</h4>
-                            <div id="dissentText"></div>
-                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="mt-4">
-                <h3>Model Responses</h3>
-                <div class="accordion" id="modelResponses">
-                    <!-- Model responses will be inserted here as accordion items -->
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4" aria-expanded="false" aria-controls="faq4">What happens during response synthesis?</button>
+                    </h3>
+                    <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            The synthesis process involves:
+                            <ul>
+                                <li>Combining the best insights from all model responses</li>
+                                <li>Identifying and resolving any contradictions</li>
+                                <li>Highlighting important dissenting views</li>
+                                <li>Providing a confidence score for the final answer</li>
+                                <li>Suggesting areas that might need further exploration</li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
-            </div>
-        </div>
 
-        <div id="error" class="alert alert-danger mt-4 d-none">
-            <!-- Error message will be inserted here -->
-        </div>
-    </div>
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5">How are individual model confidence scores calculated?</button>
+                    </h3>
+                    <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            Each model (GPT-4 and Claude 3 Sonnet) provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
+                            <ul>
+                                <li>The model's understanding of the prompt</li>
+                                <li>The completeness of its response</li>
+                                <li>The reliability of information provided</li>
+                                <li>Any ambiguities or uncertainties in the response</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
 
-    <!-- FAQ Section -->
-    <div class="container mt-5">
-        <h2 class="mb-4">Frequently Asked Questions</h2>
-        <div class="accordion" id="faqAccordion">
-            <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
-                        How does the LLM Consortium work?
-                    </button>
-                </h3>
-                <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        The LLM Consortium works by sending your prompt to multiple AI models (currently GPT-4 and Claude 3 Sonnet) in parallel. Each model processes your request independently, and then a judge model (Claude 3 Haiku) analyzes and synthesizes their responses to provide the best possible answer.
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6" aria-expanded="false" aria-controls="faq6">How is the final confidence score calculated?</button>
+                    </h3>
+                    <div id="faq6" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            The final confidence score is determined by the judge model (Claude 3 Haiku) based on multiple factors:
+                            <ul>
+                                <li>Agreement between model responses</li>
+                                <li>Completeness of the synthesized answer</li>
+                                <li>Quality of supporting evidence</li>
+                                <li>Resolution of any contradictions</li>
+                                <li>Overall coherence of the final response</li>
+                            </ul>
+                            This score represents the judge's confidence in the quality and reliability of the synthesized response.
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
-                        What are the multiple iterations?
-                    </button>
-                </h3>
-                <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        If the judge model's confidence in the synthesized answer is below 0.8, the system will automatically initiate another iteration. In each iteration, the models receive refined prompts based on previous responses. This process continues until either the confidence threshold is met or the maximum of 3 iterations is reached.
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
-                        How is the response quality ensured?
-                    </button>
-                </h3>
-                <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        The judge model (Claude 3 Haiku) analyzes responses based on multiple criteria:
-                        <ul>
-                            <li>Completeness and accuracy of information</li>
-                            <li>Consistency between model responses</li>
-                            <li>Presence of any dissenting views</li>
-                            <li>Areas that might need refinement</li>
-                        </ul>
-                        This analysis results in a confidence score, and the system will iterate if needed to improve the response quality.
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
-                        What happens during response synthesis?
-                    </button>
-                </h3>
-                <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        The synthesis process involves:
-                        <ul>
-                            <li>Combining the best insights from all model responses</li>
-                            <li>Identifying and resolving any contradictions</li>
-                            <li>Highlighting important dissenting views</li>
-                            <li>Providing a confidence score for the final answer</li>
-                            <li>Suggesting areas that might need further exploration</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">
-                        How are individual model confidence scores calculated?
-                    </button>
-                </h3>
-                <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        Each model (GPT-4 and Claude 3 Sonnet) provides a confidence score (0-1) indicating how certain it is about its own response. This score is based on:
-                        <ul>
-                            <li>The model's understanding of the prompt</li>
-                            <li>The completeness of its response</li>
-                            <li>The reliability of information provided</li>
-                            <li>Any ambiguities or uncertainties in the response</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6">
-                        How is the final confidence score calculated?
-                    </button>
-                </h3>
-                <div id="faq6" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        The final confidence score is determined by the judge model (Claude 3 Haiku) based on multiple factors:
-                        <ul>
-                            <li>Agreement between model responses</li>
-                            <li>Completeness of the synthesized answer</li>
-                            <li>Quality of supporting evidence</li>
-                            <li>Resolution of any contradictions</li>
-                            <li>Overall coherence of the final response</li>
-                        </ul>
-                        This score represents the judge's confidence in the quality and reliability of the synthesized response.
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq8">
-                        What is the system prompt for each model?
-                    </button>
-                </h3>
-                <div id="faq8" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        Each model (GPT-4 and Claude 3 Sonnet) receives this structured prompt:
-                        <pre class="mt-2">
-1. Begin by carefully considering the specific instructions provided.
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq8" aria-expanded="false" aria-controls="faq8">What is the system prompt for each model?</button>
+                    </h3>
+                    <div id="faq8" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            Each model (GPT-4 and Claude 3 Sonnet) receives this structured prompt:
+                            <pre class="mt-3">1. Begin by carefully considering the specific instructions provided.
 
 2. Write your thought process inside &lt;thought_process&gt; tags, including:
    - Key aspects relevant to the query
@@ -236,20 +258,18 @@
 4. Present final answer in &lt;answer&gt; tags
 
 This ensures consistent, well-structured responses from all models.</pre>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq9">
-                        What is the judge prompt?
-                    </button>
-                </h3>
-                <div id="faq9" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        The judge (Claude 3 Haiku) receives this analysis prompt:
-                        <pre class="mt-2">
-The judge analyzes multiple AI responses and provides:
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq9" aria-expanded="false" aria-controls="faq9">What is the judge prompt?</button>
+                    </h3>
+                    <div id="faq9" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            The judge (Claude 3 Haiku) receives this analysis prompt:
+                            <pre class="mt-3">The judge analyzes multiple AI responses and provides:
 1. A synthesized answer combining best insights
 2. Confidence in synthesis (0-1)
 3. Analysis of responses
@@ -263,38 +283,39 @@ The response is structured with XML tags:
 &lt;dissent&gt;[Dissenting views]&lt;/dissent&gt;
 &lt;needs_iteration&gt;true/false&lt;/needs_iteration&gt;
 &lt;refinement_areas&gt;[Areas needing exploration]&lt;/refinement_areas&gt;</pre>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="accordion-item">
-                <h3 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq7">
-                        Why might the final confidence score differ from individual model scores?
-                    </button>
-                </h3>
-                <div id="faq7" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
-                    <div class="accordion-body">
-                        The final confidence score can be higher or lower than individual model scores because:
-                        <ul>
-                            <li>Strong agreement between models can increase confidence</li>
-                            <li>Complementary insights from different models can create a more complete answer</li>
-                            <li>The judge model validates and fact-checks the combined response</li>
-                            <li>Contradictions between models might lower the final confidence</li>
-                            <li>The synthesis process may resolve uncertainties present in individual responses</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
 
-    <footer class="footer mt-5 py-3 bg-dark">
-        <div class="container text-center">
-            <span class="text-muted">Made with <i class="fas fa-heart text-danger"></i> by <a href="https://rnikhil.com/about" target="_blank">Nikhil</a></span>
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq7" aria-expanded="false" aria-controls="faq7">Why might the final confidence score differ from individual model scores?</button>
+                    </h3>
+                    <div id="faq7" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                        <div class="accordion-body">
+                            The final confidence score can be higher or lower than individual model scores because:
+                            <ul>
+                                <li>Strong agreement between models can increase confidence</li>
+                                <li>Complementary insights from different models can create a more complete answer</li>
+                                <li>The judge model validates and fact-checks the combined response</li>
+                                <li>Contradictions between models might lower the final confidence</li>
+                                <li>The synthesis process may resolve uncertainties present in individual responses</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="page-shell footer-content">
+            <p>LLM Consortium · Multi-model synthesis experiment</p>
+            <p>Made with <span aria-hidden="true">♥</span> by <a href="https://rnikhil.com/about" target="_blank" rel="noopener noreferrer">Nikhil</a></p>
         </div>
     </footer>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

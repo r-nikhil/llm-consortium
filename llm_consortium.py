@@ -1,3 +1,11 @@
+"""Web-focused derivative of the Apache-2.0 llm-consortium project.
+
+Original project: https://github.com/irthomasthomas/llm-consortium
+Original author: Thomas Hughes
+Modified for this Flask application by Nikhil R.
+See LICENSE and NOTICE for attribution and licensing details.
+"""
+
 import os
 import logging
 import asyncio

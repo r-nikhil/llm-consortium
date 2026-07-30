@@ -5,6 +5,15 @@ Anthropic models, then asks an Anthropic judge model to synthesize the
 responses. The browser UI is plain HTML, CSS, and JavaScript; model
 orchestration runs on the Python server.
 
+> **Project status:** The former Replit deployment has been retired. This
+> repository is the public source release and the application can still be run
+> locally with your own API credentials.
+
+The interface uses the same neo-brutalist design language as
+[CompareVoiceAI](https://comparevoiceai.com): a solid gray canvas, square white
+panels, heavy black borders, hard offset shadows, mono headings, and purple and
+yellow accents.
+
 ## Run locally
 
 Requirements:
@@ -37,5 +46,14 @@ deployment therefore needs a separate secured backend. Never commit API keys
 or place owner API keys in browser JavaScript.
 
 Before exposing the backend publicly, add authentication or abuse controls,
-rate and request-size limits, safe error handling, and HTML sanitization for
-model output.
+rate and request-size limits, and production-safe error handling. Keep model
+output in the current text-only rendering path rather than injecting it as
+HTML.
+
+## License and attribution
+
+Licensed under the [Apache License 2.0](LICENSE).
+
+This web application contains modified code derived from Thomas Hughes'
+[`irthomasthomas/llm-consortium`](https://github.com/irthomasthomas/llm-consortium),
+also licensed under Apache-2.0. See [NOTICE](NOTICE) for details.
